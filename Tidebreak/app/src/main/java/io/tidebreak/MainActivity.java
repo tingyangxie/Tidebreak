@@ -88,7 +88,7 @@ public final class MainActivity extends Activity {
     final Rect source = new Rect();
     final RectF dest = new RectF();
     final Bitmap[] art = new Bitmap[IMAGES.length];
-    final int[] fx = new int[10];
+    final int[] fx = new int[Battle.FX_COUNT];
     final SoundPool pool;
     final Game game;
     final Renderer renderer;
@@ -142,6 +142,17 @@ public final class MainActivity extends Activity {
                 if (i == Battle.BREAKER) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
               });
       renderer = new Renderer(game);
+    }
+
+    @Override
+    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+      super.onSizeChanged(width, height, oldWidth, oldHeight);
+      // The canvas recomputes its logical dimensions every draw. Discard stale touches
+      // after a window change, but keep the active mission, timers, HP and collected items.
+      if (oldWidth > 0 && oldHeight > 0) {
+        game.pause();
+        last = 0;
+      }
     }
 
     @Override

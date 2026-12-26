@@ -28,7 +28,7 @@ final class Game {
   Battle battle;
   int w = 960, h = 540, chapter, unlocked, lesson, stick = -1, trigger = -1;
   boolean sound, autoStart, desktop, calm;
-  int dives;
+  int dives, previousLayout;
   static final int NIGHT = Mission.SALVAGE.ordinal();
 
   // The optional unscored voyage is kept independent from campaign progression.
@@ -91,6 +91,10 @@ final class Game {
   void start(int index) {
     chapter = index;
     battle = new Battle(index, this::play);
+    if (night()) {
+      battle.dive.avoidRepeat(previousLayout, battle.dispersion);
+      previousLayout = battle.dive.layout;
+    }
     mouseX = w * .5 + 200;
     mouseY = h * .5;
     finishDelay = 0;

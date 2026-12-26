@@ -245,8 +245,10 @@ class Regression {
     check(g.lesson == Game.NIGHT, "night pause has a relevant manual");
     tap(g, g.w / 2. + 216, g.h / 2. + 149);
     check(g.page == Game.Page.PAUSED, "night guide returns to pause");
-    g.back();
+    // A straight dash can land on a northern buoy. Begin the stationary test at spawn.
+    tap(g, g.w / 2., g.h / 2. + 88);
     Battle b = g.battle;
+    check(g.page == Game.Page.PLAY && b.dash == 0, "night restart clears boost");
     for (int k = 0; k < 100; k++) g.tick(.1);
     check(!b.ended && b.swell.id == 0 && b.player.hp == 100, "safe night voyage");
     for (Dive.Site site : b.dive.sites) {
@@ -273,10 +275,54 @@ class Regression {
     Game saved = new Game(store, id -> {});
     check(saved.dives == 1 && saved.unlocked == 0 && saved.stars[0] == 0, "separate night record");
     tap(g, g.w / 2. + 126, g.h / 2. + 142);
-    check(g.page == Game.Page.PLAY && g.battle.dive.collected == 0, "new relic set");
+    check(
+        g.page == Game.Page.PLAY
+            && g.battle.dive.collected == 0
+            && g.battle.dive.layout != b.dive.layout,
+        "new relic set");
     g.pause();
     tap(g, g.w / 2., g.h / 2. + 152);
     check(g.page == Game.Page.HOME, "exit expedition");
+  }
+
+  static void routes() {
+    // Drive every three-of-five placement with the actual left stick, including braking.
+    java.util.HashSet<Integer> layouts = new java.util.HashSet<>();
+    for (int seed = 0; seed < 250 && layouts.size() < 10; seed++) {
+      Game g = new Game(new Memory(), id -> {});
+      g.start(Game.NIGHT);
+      Battle b = g.battle = new Battle(Game.NIGHT, id -> {}, new Random(seed));
+      if (!layouts.add(b.dive.layout)) continue;
+      for (int frame = 0; frame < 800 && !b.ended; frame++) {
+        double x = b.harbor.x, y = b.harbor.y;
+        if (!b.dive.complete()) {
+          for (Dive.Site point : b.dive.sites) {
+            if (!point.recovered) {
+              x = point.x;
+              y = point.y;
+              break;
+            }
+          }
+        }
+        double dx = x - b.player.x, dy = y - b.player.y, d = hypot(dx, dy);
+        if (d < 36) {
+          if (g.stick != -1) g.up(1);
+        } else {
+          if (g.stick == -1) g.down(1, 110, g.h - 105);
+          double power = min(60, d * .84);
+          g.move(1, 110 + dx / d * power, g.h - 105 + dy / d * power);
+        }
+        g.tick(.05);
+      }
+      check(
+          b.ended && b.dive.collected == 3 && b.salvos == 0 && g.dives == 1,
+          "navigate layout " + b.dive.layout);
+      int old = b.dive.layout;
+      Dive next = new Dive(new Random(seed));
+      next.avoidRepeat(old, new Random(seed + 7));
+      check(next.layout != old && Integer.bitCount(next.layout) == 3, "reroll duplicate sites");
+    }
+    check(layouts.size() == 10, "all ten buoy combinations navigable");
   }
 
   static void keyboard() {
@@ -316,6 +362,7 @@ class Regression {
     aim();
     gunnery();
     night();
+    routes();
     missions();
     keyboard();
     System.out.println(checks + " gameplay checks passed.");

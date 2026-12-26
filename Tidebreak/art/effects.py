@@ -40,3 +40,44 @@ for k,duration in [(8,.86),(9,.105)]:
     with wave.open('app/src/main/assets/fx%d.wav'%k,'wb') as out:
         out.setparams((1,2,rate,0,'NONE',''))
         out.writeframes(samples)
+
+
+# Independent non-musical cues. A salvo has three short transients that line
+# up with release ticks, so a missed shot is audible even off the screen.
+for k, duration in [(10, .72), (11, .54), (12, 1.45)]:
+    samples = bytearray()
+    low = rumble = 0
+    for n in range(int(rate * duration)):
+        t = n / rate
+        noise = rng.uniform(-1, 1)
+        low += .24 * (noise - low)
+        rumble += .026 * (low - rumble)
+        if k == 10:
+            value = 0
+            for delay, factor in [(0, 1), (.05, .65), (.084, .49)]:
+                q = t - delay
+                if q >= 0:
+                    snap = noise * .37 * math.exp(-q * 85)
+                    boom = (low * 1.25 + rumble * 2.4 +
+                            .44 * math.sin(2 * math.pi * (50*q + 2.6*(1-math.exp(-39*q)))))
+                    value += factor * (snap + boom * math.exp(-q * 8.5)) * min(1, q * 480)
+        elif k == 11:
+            # Wet rope through a block and a metal catch seating.
+            value = low * math.sin(math.pi * min(1, t / .28)) * .54
+            for strike in [0, .065, .117, .163, .25]:
+                q = t - strike
+                if q >= 0:
+                    value += (.32 * noise + .21 * math.sin(q * 4900)) * math.exp(-q * 117)
+            q = t - .25
+            if q >= 0:
+                value += (.285 * math.sin(q * 8720) + .13 * math.sin(q * 14718)) * math.exp(-q * 14)
+        else:
+            # Crack followed by a short, irregular roll.
+            swell = .67 + .22 * math.cos(t * 42) + .11 * math.sin(t * 28)
+            value = (low * 1.85 * math.exp(-16*t) +
+                     6.8 * rumble * swell * math.exp(-1.96*t) + .31 * noise * math.exp(-30*t))
+        edge = min(1, t * 500, (duration - t) * 20)
+        samples += struct.pack('<h', int(math.tanh(value * edge) * 21500))
+    with wave.open('app/src/main/assets/fx%d.wav' % k, 'wb') as out:
+        out.setparams((1, 2, rate, 0, 'NONE', ''))
+        out.writeframes(samples)

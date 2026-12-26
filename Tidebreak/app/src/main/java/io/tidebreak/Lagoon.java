@@ -302,7 +302,7 @@ final class Lagoon {
   }
 
   private void disturb(Body ship) {
-    if (ship.speed < (moonlit ? 6 : 18)) return;
+    if (ship.travelSpeed() < (moonlit ? 6 : 18)) return;
     double nx = cos(ship.angle), ny = sin(ship.angle);
     Spark p = glow[next];
     next = (next + 1) % glow.length;
@@ -326,7 +326,8 @@ final class Lagoon {
   }
 
   void step(Battle b) {
-    double current = moonlit ? min(1, abs(b.player.speed) / 45) : 0;
+    double speed = b.player.travelSpeed();
+    double current = moonlit ? min(1, speed / 45) : 0;
     for (Leaf leaf : leaves) leaf.step(b, current);
     for (Fish f : fish) f.step(b, current);
     for (Spark p : glow) {
@@ -338,9 +339,8 @@ final class Lagoon {
       p.vy *= .977;
     }
     // Keep a separate random stream so the decorative wake cannot alter shot dispersion.
-    int interval = moonlit ? (b.player.speed < 27 ? 5 : 2) : 3;
-    if (b.ticks % interval == 0 || (moonlit && b.player.speed > 53 && b.ticks % 3 == 0))
-      disturb(b.player);
+    int interval = moonlit ? (speed < 27 ? 5 : 2) : 3;
+    if (b.ticks % interval == 0 || (moonlit && speed > 53 && b.ticks % 3 == 0)) disturb(b.player);
     for (int i = 0; i < b.enemies.size(); i++) {
       if ((b.ticks + 4 * i) % 14 == 0) disturb(b.enemies.get(i));
     }

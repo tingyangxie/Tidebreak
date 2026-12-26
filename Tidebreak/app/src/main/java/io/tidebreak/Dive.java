@@ -11,7 +11,7 @@ final class Dive {
   static final String[] NAMES = {"黄铜六分仪", "月光珍珠", "翡翠王冠"};
   static final double DISTANCE = 54, WINCH_SECONDS = 1.15;
   final Site[] sites = new Site[NAMES.length];
-  int collected;
+  int collected, layout;
   boolean waiting;
 
   static final class Site {
@@ -27,11 +27,27 @@ final class Dive {
   }
 
   Dive(Random rng) {
-    int[][] possible = ANCHORS.clone();
+    int[] unused = new int[ANCHORS.length];
+    for (int i = 0; i < unused.length; i++) unused[i] = i;
     for (int i = 0; i < sites.length; i++) {
-      int pick = i + rng.nextInt(possible.length - i);
-      sites[i] = new Site(possible[pick], i);
-      possible[pick] = possible[i];
+      int pick = i + rng.nextInt(unused.length - i);
+      sites[i] = new Site(ANCHORS[unused[pick]], i);
+      layout |= 1 << unused[pick];
+      unused[pick] = unused[i];
+    }
+  }
+
+  void avoidRepeat(int previous, Random rng) {
+    if (previous != layout || sites.length == ANCHORS.length) return;
+    int target = rng.nextInt(sites.length);
+    Site old = sites[target];
+    int replacement = rng.nextInt(ANCHORS.length - sites.length);
+    for (int i = 0; i < ANCHORS.length; i++) {
+      if ((previous & (1 << i)) == 0 && replacement-- == 0) {
+        sites[target] = new Site(ANCHORS[i], target);
+        layout |= 1 << i;
+      }
+      if (old.x == ANCHORS[i][0] && old.y == ANCHORS[i][1]) layout &= ~(1 << i);
     }
   }
 
@@ -59,7 +75,7 @@ final class Dive {
         collected++;
         b.message = "打捞成功  ·  " + NAMES[point.icon];
         b.messageTime = 1.65;
-        b.sound.play(HEAL);
+        b.sound.play(WINCH);
         b.burst(new Body(point.x, point.y, 0, 0, 1), 0xc5ffdd, 15);
       }
     }

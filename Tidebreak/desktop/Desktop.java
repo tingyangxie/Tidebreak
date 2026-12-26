@@ -14,7 +14,7 @@ import javax.swing.*;
 
 public final class Desktop extends JPanel implements Surface {
   final BufferedImage[] art = new BufferedImage[IMAGES.length];
-  final Clip[] clips = new Clip[10];
+  final Clip[] clips = new Clip[Battle.FX_COUNT];
   final Game game;
   final Renderer renderer;
   final boolean[] pressed = new boolean[512];
@@ -116,7 +116,11 @@ public final class Desktop extends JPanel implements Surface {
     }
 
     public int read(String key, int fallback) {
-      return Integer.parseInt(data.getProperty(key, "" + fallback));
+      try {
+        return Integer.parseInt(data.getProperty(key, "" + fallback));
+      } catch (NumberFormatException invalidRecord) {
+        return fallback;
+      }
     }
 
     public void write(String key, int value) {

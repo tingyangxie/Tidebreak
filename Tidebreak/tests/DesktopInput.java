@@ -25,14 +25,57 @@ public final class DesktopInput {
     }
   }
 
+  static BufferedImage draw(Desktop panel, int w, int h) {
+    panel.setSize(w, h);
+    BufferedImage pixels = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+    java.awt.Graphics2D canvas = pixels.createGraphics();
+    panel.last = 0;
+    try {
+      panel.paint(canvas);
+    } finally {
+      canvas.dispose();
+    }
+    return pixels;
+  }
+
+  // Hold simulation time constant and move only the ship. With a fixed camera,
+  // distant water to the left of the screen must remain pixel-for-pixel identical.
+  static void stableCamera(Desktop panel) {
+    Game g = panel.game;
+    for (int[] bounds : new int[][] {{864, 648}, {960, 540}, {1170, 540}}) {
+      int w = bounds[0], h = bounds[1];
+      for (int level = 0; level < Mission.ALL.length; level++) {
+        g.start(level);
+        for (int i = 0; i < 16; i++) g.tick(.1);
+        BufferedImage first = draw(panel, w, h);
+        g.battle.player.x = 130;
+        g.battle.player.y = -45;
+        BufferedImage second = draw(panel, w, h);
+        for (int y = 80; y < 190; y += 3)
+          for (int x = 12; x < 130; x += 3)
+            if (first.getRGB(x, y) != second.getRGB(x, y))
+              throw new AssertionError("Moving horizon " + level);
+        int changed = 0;
+        for (int y = h / 2 - 44; y < h / 2 + 28; y++)
+          for (int x = w / 2 - 28; x < w / 2 + 28; x++)
+            if (first.getRGB(x, y) != second.getRGB(x, y)) changed++;
+        if (changed < 275) throw new AssertionError("Unresponsive ship " + level);
+        g.pause();
+        draw(panel, w, h);
+        g.guide(false);
+        draw(panel, w, h);
+      }
+    }
+    System.out.println("Four scenes verified at 4:3, 16:9 and 19.5:9 with a fixed camera.");
+  }
+
   static void run() throws Exception {
     Desktop panel = new Desktop();
     panel.setSize(1440, 810);
     Game game = panel.game;
     game.sound = false;
     game.start(0);
-    BufferedImage image = new BufferedImage(1440, 810, BufferedImage.TYPE_INT_RGB);
-    panel.paint(image.getGraphics());
+    draw(panel, 1440, 810);
     key(panel, KeyEvent.VK_UP, true);
     pointer(panel, MouseEvent.MOUSE_PRESSED, 1060, 405, MouseEvent.BUTTON1);
     for (int i = 0; i < 22; i++) game.tick(.1);
@@ -57,6 +100,7 @@ public final class DesktopInput {
       listener.focusLost(new FocusEvent(panel, FocusEvent.FOCUS_LOST));
     if (game.page != Game.Page.PAUSED || game.battle.aiming) throw new AssertionError("Focus loss");
     System.out.println("Swing input and focus checks passed.");
+    stableCamera(panel);
   }
 
   public static void main(String[] args) {

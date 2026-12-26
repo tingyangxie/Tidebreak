@@ -334,7 +334,7 @@ public class FleetArt {
     stroke(ROPE, .82, toe, heel);
   }
 
-  private void pennant(double u, double h) {
+  private void pennant(double u, double h, double phase) {
     // A prevailing wind keeps the flag legible when motion points into the screen.
     P origin = p(u, 0, h);
     double dx = -15 * c + 9 * s * s, dy = -11 * exp(-.016 * dx * dx) - s;
@@ -342,7 +342,7 @@ public class FleetArt {
     P[] prev = new P[4], next = new P[4];
     for (int i = 0; i <= 18; i++) {
       double t = i / 18.;
-      double wave = sin(PI * 2 * t);
+      double wave = sin(PI * 2 * t - phase) * sat(t * 3.5) * (.65 + t * .92);
       double w = 3.28 - .55 * t;
       double x = origin.x / SCALE + dx * t + nx * 1.25 * wave;
       double y = origin.y / SCALE + dy * t + ny * 1.25 * wave;
@@ -373,7 +373,7 @@ public class FleetArt {
       triangleSail(mainU, main - 5, 34, true);
       sail(mainU, main - 7, 10, 9.7, false, true);
       sail(mainU, main - 19, 15, 12.5, true, false);
-      pennant(mainU, main);
+      bead(SUN, 1.25, p(mainU, 0, main + 1.2));
       bar(ROPE, .86, mainU, 0, main - 5, -20, 0, 17);
       bar(INK, 1.3, -19, 0, 15, -19, 0, 23);
       bar(livery[2], 2.55, -19, 0, 22, -26, 0, 21);
@@ -390,7 +390,7 @@ public class FleetArt {
     sail(mainU, main - 19, type == 2 ? 15 : 14.2, 12.9, true, false);
     sail(foreU, fore - 5, 8.9, 7.8, false, true);
     sail(foreU, fore - 14.4, 10.9, 9.8, true, false);
-    pennant(mainU, main);
+    bead(SUN, 1.25, p(mainU, 0, main + 1.2));
   }
 
   private void resolve(BufferedImage atlas, int x0, int y0) {
@@ -427,12 +427,35 @@ public class FleetArt {
 
   public static void main(String[] args) throws Exception {
     BufferedImage atlas = new BufferedImage(8 * TILE, 24 * TILE, BufferedImage.TYPE_INT_ARGB);
+    // Only the pixels changed by a flag need a second texture. Each flag is still
+    // depth-tested against the mast and sails for every bearing and phase.
+    BufferedImage flags = new BufferedImage(32 * 52, 48 * 36, BufferedImage.TYPE_INT_ARGB);
     for (int i = 0; i < 192; i++) {
       FleetArt f = new FleetArt(i / 64, i % 64);
       f.hull();
       f.rig();
-      f.resolve(atlas, i % 8 * TILE, i / 8 * TILE);
+      int x0 = i % 8 * TILE, y0 = i / 8 * TILE;
+      f.resolve(atlas, x0, y0);
+      int[] colors = f.colors.clone();
+      double[] depth = f.depth.clone();
+      for (int j = 0; j < 8; j++) {
+        System.arraycopy(colors, 0, f.colors, 0, colors.length);
+        System.arraycopy(depth, 0, f.depth, 0, depth.length);
+        f.pennant(f.type == 1 ? -1.8 : -5.4, f.type == 2 ? 48 : f.type == 0 ? 45 : 42, j * PI / 4);
+        BufferedImage posed = new BufferedImage(TILE, TILE, BufferedImage.TYPE_INT_ARGB);
+        f.resolve(posed, 0, 0);
+        int id = i * 8 + j;
+        for (int y = 0; y < TILE; y++)
+          for (int x = 0; x < TILE; x++) {
+            int rgb = posed.getRGB(x, y);
+            if (rgb == atlas.getRGB(x0 + x, y0 + y)) continue;
+            if (x < 22 || x >= 74 || y < 6 || y >= 42 || rgb == 0)
+              throw new AssertionError("Bad flag crop " + id + " at " + x + "," + y);
+            flags.setRGB((id % 32) * 52 + x - 22, (id / 32) * 36 + y - 6, rgb);
+          }
+      }
     }
+    ImageIO.write(flags, "png", new File("app/src/main/assets/pennants.png"));
     ImageIO.write(atlas, "png", new File("app/src/main/assets/fleet.png"));
   }
 }

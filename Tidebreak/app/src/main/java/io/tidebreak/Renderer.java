@@ -105,6 +105,22 @@ final class Renderer {
     double residual = a - round(a * 32 / PI) * PI / 32;
     s.push(x, y, residual);
     s.image(0, k % 8 * 96, k / 8 * 96, 96, 96, -48 * scale, -55 * scale, 96 * scale, 96 * scale);
+    double wind =
+        game.page == Game.Page.HOME || game.page == Game.Page.CHART || game.page == Game.Page.GUIDE
+            ? t
+            : game.battle.time;
+    int phase = (int) (wind * (game.calm ? 6 : 9) + kind * 2) & 7;
+    int flag = k * 8 + phase;
+    s.image(
+        Surface.PENNANTS,
+        (flag % 32) * 52,
+        (flag / 32) * 36,
+        52,
+        36,
+        -26 * scale,
+        -49 * scale,
+        52 * scale,
+        36 * scale);
     s.pop();
   }
 
@@ -206,7 +222,11 @@ final class Renderer {
       boolean locked = i > game.unlocked;
       panel(x, y, 234, 300, NAVY, locked ? EDGE : i == game.unlocked ? GOLD : FOAM);
       s.image(i + 1, 12, 12, 287, 159, x - 111, y - 144, 222, 130);
-      ship(i == 2 ? 2 : 1, x, y - 62 + sin(t * 2 + i) * 3, 2.6, i == 2 ? 2.05 : 1.7);
+      double bob = sin(t * 2 + i) * (game.calm ? 1 : 3);
+      if (i == 1) {
+        s.image(9, 0, 0, 96, 96, x - 27, y - 135, 123, 123);
+        s.image(9, 96, 0, 48, 48, x - 88, y - 95 + bob, 69, 69);
+      } else ship(i == 2 ? 2 : 1, x, y - 62 + bob, 2.6, i == 2 ? 1.92 : 1.7);
       if (locked) box(x - 111, y - 144, 222, 130, 0x99081729);
       panel(x - 78, y - 119, 50, 32, INK, EDGE);
       label("0" + (i + 1), x - 78, y - 119, 17, GOLD);
@@ -342,20 +362,6 @@ final class Renderer {
   void arrow(double x, double y, double a, int color) {
     for (int j = -1; j <= 1; j += 2)
       line(x, y, x - 14 * cos(a + j * .59), y - 14 * sin(a + j * .59), 4, color);
-  }
-
-  void reticle(double x, double y, double r) {
-    ring(x, y, r, 1.6, GOLD);
-    for (int i = 0; i < 4; i++) {
-      double a = i * PI / 2;
-      line(
-          x + (r - 6) * cos(a),
-          y + (r - 6) * sin(a),
-          x + (r + 6) * cos(a),
-          y + (r + 6) * sin(a),
-          3,
-          GOLD);
-    }
   }
 
   void kit(double x, double y) {
@@ -615,8 +621,13 @@ final class Renderer {
         dot(px, py, 7 * (1 - j / .083), ICE);
       }
     }
-    if (b.feedback > 0) {
-      double y2 = y + 45 - (.52 - b.feedback) * 29;
+  }
+
+  void hitCaption(Body b) {
+    double remaining = b.feedback - b.sinkAge;
+    if (remaining > 0) {
+      double x = cx + b.x;
+      double y2 = min(h - 61, cy + b.y + 52 - (.72 - remaining) * 24);
       String caption = (b.volleyHits >= SHELLS ? "全中  " : "") + "−" + b.volleyDamage;
       label(caption, x + 2, y2 + 2, 17, INK);
       label(caption, x, y2, 17, b.volleyHits >= SHELLS ? GOLD : ICE);
@@ -770,6 +781,8 @@ final class Renderer {
       dot(x, y, q.hostile ? 8 : 5, q.hostile ? RED : INK);
       dot(x, y, q.hostile ? 5 : 3, q.hostile ? INK : GOLD);
     }
+    for (Body e : b.enemies) hitCaption(e);
+    for (Body e : b.wrecks) hitCaption(e);
     if (p.flash > 0 && !game.calm) {
       s.shade(0, 0, w, h * .25, 0x98ff3e24, 0x00ff4826, true);
       s.shade(0, h * .75, w, h * .25, 0x00ff4826, 0x98ff3e24, true);

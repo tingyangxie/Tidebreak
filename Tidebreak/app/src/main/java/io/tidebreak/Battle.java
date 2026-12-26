@@ -20,7 +20,11 @@ final class Battle {
       LOSS = 6,
       CLICK = 7,
       BREAKER = 8,
-      READY = 9;
+      READY = 9,
+      BROADSIDE = 10,
+      WINCH = 11,
+      THUNDER = 12,
+      FX_COUNT = 13;
   static final double STEP = 1. / 60,
       RANGE = 502,
       RELOAD = 2.0,
@@ -60,12 +64,16 @@ final class Battle {
         trailPower = new double[TRAIL];
     int samples;
 
-    void sample() {
+    double travelSpeed() {
+      return hypot(x - prevX, y - prevY) / STEP;
+    }
+
+    void sample(double velocity) {
       int i = samples++ % TRAIL;
       trailX[i] = x;
       trailY[i] = y;
       trailA[i] = angle;
-      trailPower[i] = min(1, speed / 88);
+      trailPower[i] = min(1, velocity / 88);
     }
 
     Body(double x, double y, double a, int k, int hp) {
@@ -145,9 +153,9 @@ final class Battle {
   final Speck[] spray = new Speck[650];
   final Body player = new Body(0, 0, -PI / 2, 0, 100);
   final Audio sound;
-  final int level, count;
+  final int level;
   final Random random = new Random(33);
-  int cursor, ticks, hits, salvos, damageTaken;
+  int cursor, ticks, hits, salvos;
   double time, dash, dashCd, hurt, repair, lightning, stormX, stormY, stormTimer = 7.8;
   boolean ended;
   final Random dispersion;
@@ -199,7 +207,6 @@ final class Battle {
     mission = Mission.ALL[level];
     lagoon = new Lagoon(level);
     mission.populate(this);
-    count = enemies.size();
   }
 
   void spawn(int x, int y, int kind, int hp, double wait) {
@@ -270,7 +277,7 @@ final class Battle {
     salvos++;
     smoke(player, direction);
 
-    sound.play(FIRE);
+    sound.play(BROADSIDE);
     cancelAim();
   }
 
@@ -493,14 +500,13 @@ final class Battle {
       stormTimer = 8.4;
       lightning = .29;
       burst(new Body(stormX, stormY, 0, 0, 0), 0x99eeff, 48);
-      sound.play(SINK);
+      sound.play(THUNDER);
     }
   }
 
   void damage(int amount) {
     if (hurt > 0 || dash > 0) return;
     player.hp = max(0, player.hp - amount);
-    damageTaken += amount;
     player.flash = .22;
     hurt = .72;
     burst(player, 0xff7448, 20);
@@ -566,9 +572,8 @@ final class Battle {
 
   void wake(Body b) {
     if (ticks % 2 != 0) return;
-    double velocity = hypot(b.x - b.prevX, b.y - b.prevY) / STEP;
-    b.sample();
-    b.trailPower[(b.samples - 1) % Body.TRAIL] = min(1, velocity / 88);
+    double velocity = b.travelSpeed();
+    b.sample(velocity);
     if (velocity < 5) return;
     double c = cos(b.angle), s = sin(b.angle);
     for (int i = -1; i <= 1; i++) {
