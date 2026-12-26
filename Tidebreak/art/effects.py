@@ -22,3 +22,21 @@ for k, duration in enumerate([.43, .19, .82, .32, .38, .78, .85, .082]):
     with wave.open('app/src/main/assets/fx%d.wav' % k,'wb') as out:
         out.setparams((1, 2, rate, 0, 'NONE', ''))
         out.writeframes(samples)
+
+# Breaking surf and the gun crew's short mechanical ready click.
+for k,duration in [(8,.86),(9,.105)]:
+    low=slow=0
+    samples=bytearray()
+    for n in range(int(rate*duration)):
+        t=n/rate
+        f=t/duration
+        low+=(rng.uniform(-1,1)-low)*(.18+.38*f)
+        slow+=(low-slow)*.035
+        if k==8:
+            v=(low+slow*4)*min(1,f*12)*(1-f)**1.6
+        else:
+            v=(.8*low+.26*math.sin(t*6440))*math.exp(-55*(t%.055))
+        samples+=struct.pack('<h',int(math.tanh(v)*19400))
+    with wave.open('app/src/main/assets/fx%d.wav'%k,'wb') as out:
+        out.setparams((1,2,rate,0,'NONE',''))
+        out.writeframes(samples)

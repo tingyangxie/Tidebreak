@@ -18,14 +18,23 @@ final class Battle {
       HEAL = 4,
       WIN = 5,
       LOSS = 6,
-      CLICK = 7;
-  static final double STEP = 1. / 60, RANGE = 370, RELOAD = 1.12, DASH_CD = 4.5;
-  static final int[] PAR = {14, 32, 46};
+      CLICK = 7,
+      BREAKER = 8,
+      READY = 9;
+  static final double STEP = 1. / 60,
+      RANGE = 425,
+      RELOAD = .77,
+      FOCUS_TIME = .96,
+      MUZZLE_SPEED = 550,
+      DASH_CD = 4.5;
+  static final int[] PAR = {20, 46, 65};
   static final String[] NAMES = {"珊瑚浅湾", "暮色海峡", "风暴之眼"};
   static final String[] GOALS = {"击沉 1 艘巡逻艇", "击沉 3 艘护卫舰", "击沉旗舰及 2 艘护卫舰"};
 
   static final class Body {
     double x, y, angle, speed, cd, flash, aim, warning;
+    int crossed;
+    double lift, muzzle, shotAngle;
     int kind, hp, maxHp;
     // A ring buffer keeps the wake attached to the historical heading through turns.
     static final int TRAIL = 38;
@@ -63,6 +72,8 @@ final class Battle {
       x += cos(angle) * speed * STEP;
       y += sin(angle) * speed * STEP;
       flash = max(0, flash - STEP);
+      lift = max(0, lift - STEP);
+      muzzle = max(0, muzzle - STEP);
       cd = max(0, cd - STEP);
     }
   }
@@ -79,7 +90,7 @@ final class Battle {
       vy = sin(a) * speed;
       this.hostile = hostile;
       this.damage = damage;
-      life = (hostile ? 560 : RANGE + 60) / speed;
+      life = (hostile ? 560 : RANGE - 14) / speed;
     }
   }
 
@@ -108,9 +119,49 @@ final class Battle {
   int cursor, ticks, hits, salvos, damageTaken;
   double time, dash, dashCd, hurt, shake, repair, lightning, stormX, stormY, stormTimer = 6;
   boolean ended;
-  Body target;
+  final Random dispersion;
+  boolean aiming;
+  double focus, direction, waveNotice, recoil, lastSpread, turnRate, dry;
+  int disrupted;
+  final Swell swell = new Swell();
+  double nextWave = 1.4;
+
+  // Signed distance from the same curved front that is drawn on screen.
+  static final class Swell {
+    double nx, ny, originX, originY, travel, velocity, age;
+    int id;
+
+    void launch(double x, double y, double a, double speed) {
+      id++;
+      nx = cos(a);
+      ny = sin(a);
+      originX = x;
+      originY = y;
+      travel = -595;
+      velocity = speed;
+      age = 0;
+    }
+
+    double curve(double along) {
+      return 18 * sin(along * .014 + id) + 7 * sin(along * .034 - age * 1.6);
+    }
+
+    double distance(double x, double y) {
+      double dx = x - originX, dy = y - originY;
+      return nx * dx + ny * dy - travel - curve(-ny * dx + nx * dy);
+    }
+
+    boolean active() {
+      return id > 0 && travel < 1400;
+    }
+  }
 
   Battle(int level, Audio sound) {
+    this(level, sound, new Random());
+  }
+
+  Battle(int level, Audio sound, Random rng) {
+    dispersion = rng;
     this.level = level;
     this.sound = sound;
     for (int i = 0; i < spray.length; i++) spray[i] = new Speck();
@@ -120,7 +171,6 @@ final class Battle {
       spawn(-128, 246, level == 2 ? 2 : 1, level == 2 ? 216 : 96, 4.2);
     }
     count = enemies.size();
-    target = lock();
   }
 
   void spawn(int x, int y, int kind, int hp, double wait) {
@@ -147,18 +197,93 @@ final class Battle {
     return result;
   }
 
-  // Both broadsides cover a 110 degree arc. The bow and stern have blind spots.
-  Body lock() {
-    Body best = null;
-    double dist = RANGE;
-    for (Body b : enemies) {
-      double d = player.range(b);
-      if (d <= dist && abs(cos(player.bearing(b) - player.angle)) <= sin(toRadians(55))) {
-        best = b;
-        dist = d;
-      }
+  // Aiming and steering are independent. All shells originate inside the visible cone.
+  static double spread(double charge) {
+    double f = clamp(charge / FOCUS_TIME, 0, 1);
+    return toRadians(1.55 + 25.45 * (1 - f) * (1 - f));
+  }
+
+  void aim(double angle) {
+    if (ended) return;
+    aiming = true;
+    direction = wrap(angle);
+  }
+
+  void cancelAim() {
+    aiming = false;
+    focus = 0;
+  }
+
+  void release() {
+    if (!aiming || ended) return;
+    if (player.cd > 0) {
+      dry = .35;
+      cancelAim();
+      return;
     }
-    return best;
+    lastSpread = spread(focus);
+    // Stratification keeps a quick shot broad without making individual pellets predictable.
+    for (int i = 0; i < 5; i++) {
+      double offset = lastSpread * (2 * (i + dispersion.nextDouble()) / 5 - 1);
+      shots.add(new Shot(player, direction + offset, 0, false, 6, MUZZLE_SPEED));
+    }
+    player.cd = RELOAD;
+    salvos++;
+    smoke(player, direction);
+    recoil = .18;
+    shake = 2.6;
+    sound.play(FIRE);
+    cancelAim();
+  }
+
+  static double warningTime(int stage) {
+    return stage == 0 ? 1.85 : 1.48;
+  }
+
+  double enemySpread(Body b) {
+    return (b.kind == 2 ? .29 : .105) + .40 * pow(max(0, b.warning) / warningTime(level), 1.6);
+  }
+
+  double leadTime(Body b) {
+    double rx = b.x - player.x, ry = b.y - player.y;
+    double r = rx * b.speed * cos(b.angle) + ry * b.speed * sin(b.angle);
+    double a = MUZZLE_SPEED * MUZZLE_SPEED - b.speed * b.speed;
+    return (r + sqrt(r * r + a * (rx * rx + ry * ry))) / a;
+  }
+
+  void waves() {
+    if (time >= nextWave) {
+      // The origin follows the player's position only when a new swell is spawned.
+      double angle =
+          (swell.id % 2 == 0 ? 1 : -1) * (.45 + .16 * (swell.id % 3))
+              + (swell.id % 3 == 1 ? PI : 0);
+      swell.launch(player.x, player.y, angle, 180 + level * 19);
+      nextWave = time + (level == 0 ? 10.5 : level == 1 ? 8 : 6.9);
+    }
+    if (!swell.active()) return;
+    swell.age += STEP;
+    swell.travel += swell.velocity * STEP;
+    wash(player);
+    for (Body e : enemies) wash(e);
+  }
+
+  void wash(Body b) {
+    if (b.crossed == swell.id || swell.distance(b.x, b.y) > 0) return;
+    b.crossed = swell.id;
+    b.lift = .56;
+    burst(b, 0xc0faff, 26);
+    if (b == player) {
+      if (aiming) {
+        disrupted++;
+        waveNotice = .88;
+      }
+      focus = 0;
+      shake = 3.8;
+      sound.play(BREAKER);
+    } else if (b.warning > 0) {
+      b.warning = 0;
+      b.cd = 1.05;
+    }
   }
 
   void boost() {
@@ -178,7 +303,7 @@ final class Battle {
     shake = max(0, shake - seconds * 27);
   }
 
-  void step(double dx, double dy, boolean firing) {
+  void step(double dx, double dy) {
     if (ended) return;
     ticks++;
     time = ticks * STEP;
@@ -190,30 +315,28 @@ final class Battle {
     fade(STEP);
     double throttle = min(1, hypot(dx, dy));
     Body p = player;
-    if (throttle > .1) p.angle = turn(p.angle, atan2(dy, dx), 3.65 * STEP);
-    else {
+    double delta = throttle > .09 ? wrap(atan2(dy, dx) - p.angle) : 0;
+    // Ease in and brake near the target. Preserve steering sense across a noisy 180° reversal.
+    if (abs(delta) > 3.06 && abs(turnRate) > .4) delta = copySign(abs(delta), turnRate);
+    double wanted = clamp(delta * 11, -5.3, 5.3);
+    turnRate += clamp(wanted - turnRate, -STEP * 39, STEP * 39);
+    if (throttle <= .09) {
       throttle = 0;
-      if (firing && lock() == null) {
-        Body n = nearest();
-        double a = p.bearing(n);
-        if (p.range(n) > RANGE - 18) throttle = .95;
-        else a += sin(a - p.angle) > 0 ? -PI / 2 : PI / 2;
-        p.angle = turn(p.angle, a, 2.95 * STEP);
-      }
-    }
-    p.speed = dash > 0 ? 315 : p.speed + (throttle * 121 - p.speed) * .095;
+      turnRate *= .76;
+    } else if (abs(turnRate * STEP) > abs(delta) && delta * turnRate >= 0) turnRate = delta / STEP;
+    p.angle = wrap(p.angle + turnRate * STEP);
+    double cruise = throttle * 134 * (1 - .37 * min(1, abs(delta) / PI));
+    p.speed = dash > 0 ? 308 : p.speed + (cruise - p.speed) * (p.speed > cruise ? .085 : .108);
     p.move();
     wake(p);
-    target = lock();
-    if (firing && target != null && p.cd <= 0) {
-      double a = p.bearing(target);
-      for (int i = -1; i <= 1; i++) shots.add(new Shot(p, a + i * .018, i * 7, false, 6, 510));
-      p.cd = RELOAD;
-      salvos++;
-      smoke(p, a);
-      shake = 2.6;
-      sound.play(FIRE);
+    recoil = max(0, recoil - STEP);
+    waveNotice = max(0, waveNotice - STEP);
+    dry = max(0, dry - STEP);
+    if (aiming && focus < FOCUS_TIME) {
+      focus = min(FOCUS_TIME, focus + STEP);
+      if (focus >= FOCUS_TIME) sound.play(READY);
     }
+    waves();
     for (int i = 0; i < enemies.size(); i++) enemy(enemies.get(i), i);
     if (level == 2) storm();
     projectiles();
@@ -227,9 +350,10 @@ final class Battle {
         kits.remove(i);
       }
     }
-    target = lock();
+
     if (p.hp <= 0 || enemies.isEmpty()) {
       ended = true;
+      cancelAim();
       sound.play(p.hp > 0 ? WIN : LOSS);
     }
   }
@@ -245,16 +369,24 @@ final class Battle {
     separate(b, player, 62);
     if (b.warning > 0) {
       b.warning -= STEP;
+      if (b.warning > .64) {
+        double lead = level == 0 ? .25 : level == 1 ? .55 : .82;
+        double goal =
+            atan2(
+                player.y - b.y + sin(player.angle) * player.speed * lead,
+                player.x - b.x + cos(player.angle) * player.speed * lead);
+        b.aim = turn(b.aim, goal, STEP * .78);
+      }
       if (b.warning <= 0) {
         int spread = b.kind == 2 ? 2 : 1;
         for (int n = -spread; n <= spread; n++)
           shots.add(
               new Shot(
                   b,
-                  b.aim + n * (b.kind == 2 ? .16 : .115),
+                  b.aim + n * enemySpread(b) / spread,
                   n * 5,
                   true,
-                  b.kind == 2 ? 16 : 12,
+                  b.kind == 2 ? 14 : 10,
                   145 + level * 22));
         smoke(b, b.aim);
         b.cd = (level == 0 ? 3.2 : level == 1 ? 2.65 : 2.2) + random.nextDouble() * .6;
@@ -266,7 +398,7 @@ final class Battle {
           atan2(
               player.y - b.y + sin(player.angle) * player.speed * lead,
               player.x - b.x + cos(player.angle) * player.speed * lead);
-      b.warning = level == 0 ? 1.65 : 1.25;
+      b.warning = warningTime(level);
     }
   }
 
@@ -379,6 +511,8 @@ final class Battle {
   }
 
   void smoke(Body b, double angle) {
+    b.muzzle = .21;
+    b.shotAngle = angle;
     for (int i = 0; i < 22; i++) {
       double a = angle + random.nextDouble() - .5, v = 20 + random.nextDouble() * 50;
       speck(

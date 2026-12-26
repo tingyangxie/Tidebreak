@@ -87,8 +87,8 @@ public final class MainActivity extends Activity {
     final Paint pixels = new Paint();
     final Rect source = new Rect();
     final RectF dest = new RectF();
-    final Bitmap[] art = new Bitmap[5];
-    final int[] fx = new int[8];
+    final Bitmap[] art = new Bitmap[9];
+    final int[] fx = new int[10];
     final SoundPool pool;
     final Game game;
     final Renderer renderer;
@@ -109,7 +109,9 @@ public final class MainActivity extends Activity {
                       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                       .build())
               .build();
-      String[] names = {"fleet", "ocean0", "ocean1", "ocean2", "coast"};
+      String[] names = {
+        "fleet", "ocean0", "ocean1", "ocean2", "coast", "swell", "ray", "light", "glow"
+      };
       try {
         for (int i = 0; i < names.length; i++) {
           try (InputStream in = getAssets().open(names[i] + ".png")) {
@@ -171,10 +173,12 @@ public final class MainActivity extends Activity {
             game.move(e.getPointerId(j), e.getX(j) / scale, e.getY(j) / scale);
           break;
         case MotionEvent.ACTION_UP:
+          game.move(id, e.getX(i) / scale, e.getY(i) / scale);
           game.up(id);
           performClick();
           break;
         case MotionEvent.ACTION_POINTER_UP:
+          game.move(id, e.getX(i) / scale, e.getY(i) / scale);
           game.up(id);
           break;
         case MotionEvent.ACTION_CANCEL:
@@ -188,6 +192,29 @@ public final class MainActivity extends Activity {
     public boolean performClick() {
       super.performClick();
       return true;
+    }
+
+    int alpha = 255;
+
+    public void alpha(double f) {
+      alpha = (int) (255 * f);
+    }
+
+    public void push(double x, double y, double a) {
+      canvas.save();
+      canvas.translate((float) x, (float) y);
+      canvas.rotate((float) Math.toDegrees(a));
+    }
+
+    public void pop() {
+      canvas.restore();
+    }
+
+    public void sector(double x, double y, double r, double a, double half, int color) {
+      dest.set((float) (x - r), (float) (y - r), (float) (x + r), (float) (y + r));
+      paint.setColor(color);
+      canvas.drawArc(
+          dest, (float) Math.toDegrees(a - half), (float) Math.toDegrees(2 * half), true, paint);
     }
 
     public void box(double x, double y, double w, double h, int color) {
@@ -222,6 +249,7 @@ public final class MainActivity extends Activity {
       source.set(sx, sy, sx + sw, sy + sh);
       dest.set((float) x, (float) y, (float) (x + w), (float) (y + h));
       pixels.setColor(Color.WHITE);
+      pixels.setAlpha(alpha);
       pixels.setFilterBitmap(false);
       canvas.drawBitmap(art[i], source, dest, pixels);
     }

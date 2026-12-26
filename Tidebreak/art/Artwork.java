@@ -343,8 +343,79 @@ public class Artwork {
     save("coast");
   }
 
+  // Water layers use transparency so that the same animated surf can cross each biome.
+  static void water() throws Exception {
+    canvas(128 * 8, 512);
+    for (int frame = 0; frame < 8; frame++) {
+      double phase = frame * PI / 4;
+      for (int y = 0; y < 512; y++)
+        for (int x = 0; x < 128; x++) {
+          double j = noise(12 + cos(phase) * 3, y + sin(phase) * 3, 31) - .5;
+          double k = noise(21 + cos(phase) * 2, y + sin(phase) * 2, 105) - .5;
+          double d = x - 81 + 14 * j + 5 * k, grain = noise(x, y, 205);
+          double edge =
+              abs(
+                  noise(x + noise(x, y, 30) * 6 + sin(phase) * 2, y + noise(y, x, 30) * 6, 42)
+                      - .5);
+          double lace = max(0, 1 - edge * 12);
+          double wake = exp(-abs(d) / 25) * min(1, x / 30.);
+          int c;
+          double a;
+          if (d > 5) {
+            c = 0x011e43;
+            a = .55 * exp(-(d - 5) / 11);
+            if (grain > .68 + min(.32, (d - 4) * .024)) {
+              c = 0xeaffff;
+              a = .88;
+            }
+          } else {
+            double foam = exp(-abs(d) / 6) * (.6 + grain) + lace * .77 + max(0, grain - .62) * .88;
+            c = blend(0x23e5eb, 0xf8ffff, foam);
+            a = wake * (.42 + .68 * foam);
+          }
+          img.setRGB(x + frame * 128, y, ((int) (min(1, a) * 255) << 24) | c);
+        }
+    }
+    save("swell");
+    canvas(8 * 80, 80);
+    for (int i = 0; i < 8; i++) {
+      double phase = i * PI / 4;
+      int fl = (int) (8 * sin(phase));
+      int dark = 0x04345b, mid = 0x085071;
+      g.translate(80 * i, 0);
+      for (int side : new int[] {-1, 1}) {
+        int tip = 40 + side * (29 + fl);
+        poly(dark, 63, 40, 53, 40 + side * 12, 33 + fl, tip, 35, 40 + side * 14, 26, 40, 46, 40);
+        poly(mid, 59, 40, 50, 40 + side * 11, 34 + fl, tip - side * 4, 39, 40 + side * 12, 32, 40);
+        line(dark, 55, 40 + side * 4, 66, 40 + side * 6);
+        line(dark, 66, 40 + side * 6, 68, 40 + side * 8);
+        rect(0x478592, 56, 39 + side * 5, 2, 2);
+      }
+      for (int k = 0; k < 33; k++)
+        rect(dark, 32 - k, 39 + (int) (sin(phase + k * .14) * k * .20), 2, k > 15 ? 1 : 2);
+      g.translate(-80 * i, 0);
+    }
+    save("ray");
+    canvas(512, 512);
+    for (int y = 0; y < 512; y++)
+      for (int x = 0; x < 512; x++) {
+        double v = noise(x + noise(x, y, 9) * 32, y + noise(y, x, 13) * 22, 17);
+        double a = max(0, 1 - abs(v - .52) * 24) * noise(y, x, 5);
+        img.setRGB(x, y, ((int) (104 * a) << 24) | 0xc6ffff);
+      }
+    save("light");
+    canvas(96, 96);
+    for (int y = 0; y < 96; y++)
+      for (int x = 0; x < 96; x++) {
+        double f = max(0, 1 - hypot(x - 48, y - 48) / 48);
+        img.setRGB(x, y, ((int) (225 * f * f) << 24) | blend(0xff801c, 0xfff8ba, f * f));
+      }
+    save("glow");
+  }
+
   public static void main(String[] args) throws Exception {
     for (double[] row : field) for (int j = 0; j < 256; j++) row[j] = rng.nextDouble();
+    water();
     ships();
     coast();
     for (int i = 0; i < 3; i++) sea(i);

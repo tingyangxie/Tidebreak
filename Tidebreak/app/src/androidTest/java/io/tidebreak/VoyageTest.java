@@ -62,7 +62,7 @@ public class VoyageTest extends Instrumentation {
       }
       for (int i = 0; i < 3; i++) {
         expect(Game.Page.GUIDE);
-        sleep(3200);
+        sleep(1100);
         tap(w / 2. + 216, h / 2. + 149);
       }
       if (game.page == Game.Page.CHART) tap(w / 2. - 258, h / 2. + 17);
@@ -85,7 +85,7 @@ public class VoyageTest extends Instrumentation {
                 + game.battle.time
                 + ", stars "
                 + game.battle.stars());
-        sleep(2400);
+        sleep(950);
         tap(w / 2. + 126, h / 2. + 142);
       }
       expect(Game.Page.HOME);
@@ -115,15 +115,11 @@ public class VoyageTest extends Instrumentation {
 
   void sail(int index) {
     long end = SystemClock.uptimeMillis() + 85000;
-    double fireX = w - 98, fireY = h - 99;
     double[] stick = {110, h - 105};
-    runOnMainSync(
-        () -> {
-          send(MotionEvent.ACTION_DOWN, fireX, fireY);
-          send(MotionEvent.ACTION_POINTER_DOWN | 256, fireX, fireY, stick[0], stick[1]);
-        });
-    boolean[] done = {false};
-    double[] nextBoost = {4.9};
+    double[] aim = {w - 110, h - 105};
+    boolean[] done = {false}, held = {false};
+    double[] nextBoost = {5.25};
+    runOnMainSync(() -> send(MotionEvent.ACTION_DOWN, stick[0], stick[1]));
     while (!done[0] && SystemClock.uptimeMillis() < end) {
       runOnMainSync(
           () -> {
@@ -136,37 +132,58 @@ public class VoyageTest extends Instrumentation {
             double d = b.player.range(n);
             double a =
                 b.player.bearing(n)
-                    + (index == 1 ? 1 : -1) * (d > 320 ? .5 : d < 125 ? 1.95 : 1.45);
+                    + (index == 1 ? 1 : -1) * (d > 315 ? .55 : d < 135 ? 1.92 : 1.48);
             stick[0] = 110 + 60 * cos(a);
             stick[1] = h - 105 + 60 * sin(a);
-            send(MotionEvent.ACTION_MOVE, fireX, fireY, stick[0], stick[1]);
-            if (index == 2 && b.time > nextBoost[0]) {
-              send(
-                  MotionEvent.ACTION_POINTER_DOWN | 512,
-                  fireX,
-                  fireY,
-                  stick[0],
-                  stick[1],
-                  w - 224,
-                  h - 77);
-              send(
-                  MotionEvent.ACTION_POINTER_UP | 512,
-                  fireX,
-                  fireY,
-                  stick[0],
-                  stick[1],
-                  w - 224,
-                  h - 77);
-              nextBoost[0] += 6;
+            double lead = b.leadTime(n);
+            double direction =
+                atan2(
+                    n.y + sin(n.angle) * n.speed * lead - b.player.y,
+                    n.x + cos(n.angle) * n.speed * lead - b.player.x);
+            aim[0] = w - 110 + 60 * cos(direction);
+            aim[1] = h - 105 + 60 * sin(direction);
+            if (!held[0] && b.player.cd < .38) {
+              send(MotionEvent.ACTION_POINTER_DOWN | 256, stick[0], stick[1], w - 110, h - 105);
+              held[0] = true;
             }
+            if (held[0]) {
+              send(MotionEvent.ACTION_MOVE, stick[0], stick[1], aim[0], aim[1]);
+              if (index == 2 && b.time > nextBoost[0]) {
+                send(
+                    MotionEvent.ACTION_POINTER_DOWN | 512,
+                    stick[0],
+                    stick[1],
+                    aim[0],
+                    aim[1],
+                    w - 243,
+                    h - 72);
+                send(
+                    MotionEvent.ACTION_POINTER_UP | 512,
+                    stick[0],
+                    stick[1],
+                    aim[0],
+                    aim[1],
+                    w - 243,
+                    h - 72);
+                nextBoost[0] += 6;
+              }
+              if (b.focus >= Battle.FOCUS_TIME
+                  && b.player.cd == 0
+                  && !(index == 0 && b.time > 3.25 && b.disrupted == 0 && b.time < 6)) {
+                send(MotionEvent.ACTION_POINTER_UP | 256, stick[0], stick[1], aim[0], aim[1]);
+                held[0] = false;
+              }
+            } else send(MotionEvent.ACTION_MOVE, stick[0], stick[1]);
           });
-      sleep(44);
+      sleep(38);
     }
     runOnMainSync(
         () -> {
-          send(MotionEvent.ACTION_POINTER_UP | 256, fireX, fireY, stick[0], stick[1]);
-          send(MotionEvent.ACTION_UP, fireX, fireY);
+          if (held[0])
+            send(MotionEvent.ACTION_POINTER_UP | 256, stick[0], stick[1], aim[0], aim[1]);
+          send(MotionEvent.ACTION_UP, stick[0], stick[1]);
         });
+    result.putInt("waves" + index, game.battle.disrupted);
     sleep(1100);
   }
 

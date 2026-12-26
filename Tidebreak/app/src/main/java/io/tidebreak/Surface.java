@@ -2,6 +2,14 @@ package io.tidebreak;
 
 /** Small drawing API shared by Android Canvas and the optional desktop preview. */
 interface Surface {
+  void push(double x, double y, double radians);
+
+  void pop();
+
+  void sector(double x, double y, double radius, double angle, double half, int color);
+
+  void alpha(double opacity);
+
   void box(double x, double y, double width, double height, int argb);
 
   void line(double x, double y, double x2, double y2, double width, int argb);

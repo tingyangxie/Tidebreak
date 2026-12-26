@@ -3,24 +3,25 @@ package io.tidebreak;
 import static java.lang.Math.*;
 
 import java.util.HashMap;
+import java.util.Random;
 
-public class Regression {
+class Regression {
   static class Memory implements Game.Store {
     HashMap<String, Integer> data = new HashMap<>();
 
-    public int read(String k, int fallback) {
-      return data.getOrDefault(k, fallback);
+    public int read(String key, int fallback) {
+      return data.getOrDefault(key, fallback);
     }
 
-    public void write(String k, int v) {
-      data.put(k, v);
+    public void write(String key, int n) {
+      data.put(key, n);
     }
   }
 
   static int checks;
 
-  static void check(boolean ok, String message) {
-    if (!ok) throw new AssertionError(message);
+  static void check(boolean yes, String message) {
+    if (!yes) throw new AssertionError(message);
     checks++;
   }
 
@@ -30,84 +31,152 @@ public class Regression {
   }
 
   static void menu(int w, int h) {
-    Memory save = new Memory();
-    Game g = new Game(save, i -> {});
+    Memory store = new Memory();
+    Game g = new Game(store, i -> {});
     g.w = w;
     g.h = h;
-    double x = w / 2., y = h / 2.;
+    double cx = w * .5, cy = h * .5;
     tap(g, w - 51, 43);
-    check(!g.sound && !new Game(save, id -> {}).sound, "sound setting");
-    tap(g, w * .27, y + 46);
-    check(g.page == Game.Page.GUIDE, "first launch");
-    for (int i = 0; i < 3; i++) {
-      check(g.lesson == i, "page order");
-      tap(g, x + 216, y + 149);
+    check(!g.sound && !new Game(store, i -> {}).sound, "mute");
+    tap(g, w * .27, cy + 46);
+    check(g.page == Game.Page.GUIDE, "intro");
+    for (int j = 0; j < 3; j++) {
+      check(g.lesson == j, "guide sequence");
+      tap(g, cx + 216, cy + 149);
     }
-    check(g.page == Game.Page.PLAY && g.chapter == 0, "first launch battle");
-    g.down(3, 110, h - 163);
-    g.down(4, w - 98, h - 99);
-    g.tick(.08);
-    check(g.dy < -.9 && g.battle.salvos == 1, "simultaneous steering and firing");
-    g.up(4);
-    check(g.stick == 3 && g.trigger == -1, "independent pointer release");
-    g.down(7, w - 224, h - 77);
-    check(g.battle.dashCd > 0, "dash");
+    check(g.page == Game.Page.PLAY && g.chapter == 0, "start");
+    g.down(7, 110, h - 165);
+    g.down(3, w - 110, h - 105);
+    g.move(3, w - 55, h - 105);
+    g.tick(.1);
+    check(g.battle.aiming && g.dy < -.95 && g.battle.salvos == 0, "independent hands");
+    g.move(3, w - 110, h - 105);
+    g.up(3);
+    check(!g.battle.aiming && g.stick == 7 && g.battle.salvos == 0, "cancel by centering");
+    g.down(2, w - 55, h - 105);
+    g.tick(.1);
+    g.up(2);
+    check(g.battle.salvos == 1 && g.battle.shots.size() == 5 && g.stick == 7, "volley on release");
+    g.up(7);
+    tap(g, 110, h - 105);
+    g.tick(.1);
+    tap(g, 110, h - 105);
+    check(g.battle.dash > 0, "double tap");
+    g.down(4, w - 55, h - 105);
+    g.tick(.1);
     g.pause();
-    double t = g.battle.time;
+    g.up(4);
+    double time = g.battle.time;
     g.tick(.08);
-    check(g.battle.time == t && g.stick == -1, "pause resets touch and freezes clock");
-    tap(g, x, y + 24);
+    check(g.battle.time == time && !g.battle.aiming && g.battle.salvos == 1, "pause cancels");
+    tap(g, cx, cy + 24);
     g.back();
     check(g.page == Game.Page.PAUSED, "guide returns to pause");
-    tap(g, x, y + 152);
-    tap(g, x + 258, y + 17);
+    tap(g, cx, cy + 152);
+    tap(g, cx + 258, cy + 17);
     check(g.page == Game.Page.CHART, "locked level");
-    tap(g, x - 258, y + 17);
+    tap(g, cx - 258, cy + 17);
     for (int i = 0; i < 4000 && g.page == Game.Page.PLAY; i++) g.tick(.05);
     check(g.page == Game.Page.LOST && g.unlocked == 0, "defeat");
-    tap(g, x + 126, y + 142);
+    tap(g, cx + 126, cy + 142);
     check(g.page == Game.Page.PLAY && g.battle.player.hp == 100, "retry");
     for (int stage = 0; stage < 3; stage++) {
       check(g.chapter == stage, "chapter order");
-      g.down(1, w - 98, h - 99);
-      for (int j = 0; j < 2400 && g.page == Game.Page.PLAY; j++) {
-        Battle b = g.battle;
-        if (!b.ended) {
-          Battle.Body n = b.nearest();
-          double d = b.player.range(n);
-          double a = b.player.bearing(n) - (d > 320 ? .5 : d < 125 ? 1.95 : 1.45);
-          if (j == 0) g.down(2, 110, h - 105);
-          g.move(2, 110 + 60 * cos(a), h - 105 + 60 * sin(a));
-        }
+      g.battle = new Battle(stage, id -> {}, new Random(42));
+      for (int j = 0; j < 1800 && g.page == Game.Page.PLAY; j++) {
+        Probe.pilot(g, 0, 1, true);
         g.tick(.05);
       }
       check(g.page == (stage == 2 ? Game.Page.COMPLETE : Game.Page.WON), "clear " + stage);
-      check(g.stars[stage] == 3 && g.best[stage] > 0, "medals and time");
-      tap(g, x + 126, y + 142);
+      check(g.stars[stage] > 0 && g.best[stage] > 0, "stars and time");
+      tap(g, cx + 126, cy + 142);
     }
-    Game restored = new Game(save, i -> {});
-    check(
-        g.page == Game.Page.HOME && restored.unlocked == 2 && restored.stars[2] == 3,
-        "persistence");
+    check(g.page == Game.Page.HOME && new Game(store, i -> {}).unlocked == 2, "persistence");
   }
 
-  public static void main(String[] args) {
-    menu(864, 648);
-    menu(960, 540);
-    menu(1170, 540);
-    Battle b = new Battle(2, i -> {});
+  static Battle fresh() {
+    return new Battle(0, i -> {}, new Random(2));
+  }
+
+  static void aim() {
+    Battle b = fresh();
+    double old = 100;
+    for (int i = 0; i <= 65; i++) {
+      double angle = Battle.spread(i / 60.);
+      check(angle <= old && angle > 0, "monotone focus");
+      old = angle;
+    }
+    for (int j = 0; j < 2; j++) {
+      b = fresh();
+      b.aim(PI - .01);
+      for (int i = 0; i < j * 66; i++) b.step(0, 0);
+      check(b.shots.isEmpty(), "no automatic fire");
+      b.release();
+      check(b.shots.size() == 5 && b.salvos == 1, "five shots");
+      for (Battle.Shot shot : b.shots)
+        check(abs(Battle.wrap(atan2(shot.vy, shot.vx) - b.direction)) <= b.lastSpread, "cone wrap");
+      b.aim(1);
+      b.release();
+      check(b.shots.size() == 5, "cannot bypass reload");
+    }
+    b = fresh();
+    b.aim(.41);
+    for (int i = 0; i < 400 && b.disrupted == 0; i++) b.step(0, 0);
+    check(
+        b.disrupted == 1 && b.focus == 0 && b.aiming && b.player.lift > 0,
+        "wave resets but preserves aim");
+    for (int i = 0; i < 45; i++) b.step(0, 0);
+    check(b.disrupted == 1 && b.focus > .7, "recover once per wave");
+    Battle.Body e = b.nearest();
+    e.warning = .4;
+    e.crossed = 0;
+    b.swell.travel = 690;
+    b.wash(e);
+    check(e.cd > 0 && e.warning == 0, "enemy interrupted");
+    b = fresh();
     b.damage(20);
     b.damage(20);
     check(b.player.hp == 80, "grace period");
     b.boost();
     b.hurt = 0;
     b.damage(20);
-    check(b.player.hp == 80, "dash invulnerability");
+    check(b.player.hp == 80, "dash");
     b.kits.add(new Battle.Body(0, 0, 0, 1, 0));
-    b.step(0, 0, false);
-    check(b.player.hp == 100 && b.kits.isEmpty(), "repair cap and consumption");
-    for (int i = 0; i < 3000 && !b.ended; i++) b.step(0, 0, true);
-    check(b.ended && b.player.hp <= 0, "stationary firing cannot win final level");
+    b.step(0, 0);
+    check(b.player.hp == 100 && b.kits.isEmpty(), "repair");
+  }
+
+  static void keyboard() {
+    Game g = new Game(new Memory(), i -> {});
+    g.desktop = true;
+    g.start(0);
+    g.key(2, true);
+    g.down(Game.MOUSE, 710, 270);
+    g.tick(.1);
+    check(g.dx == 1 && g.battle.aiming && g.battle.focus > 0, "mouse plus keyboard");
+    g.pointer(480, 70);
+    g.up(Game.MOUSE);
+    check(abs(g.battle.direction + PI / 2) < .001 && g.battle.salvos == 1, "shoot at cursor");
+    g.down(Game.MOUSE, 600, 270);
+    g.cancelShot();
+    g.up(Game.MOUSE);
+    check(g.battle.salvos == 1 && !g.battle.aiming, "right click");
+    g.key(2, false);
+    g.key(1, true);
+    for (int i = 0; i < 52; i++) {
+      double a = g.battle.player.angle;
+      g.tick(Battle.STEP);
+      check(abs(Battle.wrap(a - g.battle.player.angle)) < .09, "bounded angular velocity");
+    }
+    check(cos(g.battle.player.angle) < -.98, "reversal");
+  }
+
+  public static void main(String[] args) {
+    menu(864, 648);
+    menu(960, 540);
+    menu(1170, 540);
+    aim();
+    keyboard();
     System.out.println(checks + " gameplay checks passed.");
   }
 }

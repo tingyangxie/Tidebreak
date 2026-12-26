@@ -13,8 +13,8 @@ import javax.sound.sampled.*;
 import javax.swing.*;
 
 public final class Desktop extends JPanel implements Surface {
-  final BufferedImage[] art = new BufferedImage[5];
-  final Clip[] clips = new Clip[8];
+  final BufferedImage[] art = new BufferedImage[9];
+  final Clip[] clips = new Clip[10];
   final Game game;
   final Renderer renderer;
   final boolean[] pressed = new boolean[512];
@@ -27,10 +27,12 @@ public final class Desktop extends JPanel implements Surface {
   }
 
   Desktop() throws Exception {
-    String[] names = {"fleet", "ocean0", "ocean1", "ocean2", "coast"};
-    for (int i = 0; i < 5; i++)
+    String[] names = {
+      "fleet", "ocean0", "ocean1", "ocean2", "coast", "swell", "ray", "light", "glow"
+    };
+    for (int i = 0; i < art.length; i++)
       art[i] = ImageIO.read(getClass().getResource("/" + names[i] + ".png"));
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < clips.length; i++) {
       try (AudioInputStream in =
           AudioSystem.getAudioInputStream(getClass().getResource("/fx" + i + ".wav"))) {
         Clip c = AudioSystem.getClip();
@@ -51,19 +53,32 @@ public final class Desktop extends JPanel implements Surface {
                 c.start();
               }
             });
+    game.desktop = true;
     renderer = new Renderer(game);
     MouseAdapter mouse =
         new MouseAdapter() {
           public void mousePressed(MouseEvent e) {
-            game.down(0, e.getX() / scale, e.getY() / scale);
+            if (SwingUtilities.isRightMouseButton(e)) {
+              game.cancelShot();
+              return;
+            }
+            if (SwingUtilities.isLeftMouseButton(e))
+              game.down(Game.MOUSE, e.getX() / scale, e.getY() / scale);
           }
 
           public void mouseReleased(MouseEvent e) {
-            game.up(0);
+            if (SwingUtilities.isLeftMouseButton(e)) {
+              game.pointer(e.getX() / scale, e.getY() / scale);
+              game.up(Game.MOUSE);
+            }
           }
 
           public void mouseDragged(MouseEvent e) {
-            game.move(0, e.getX() / scale, e.getY() / scale);
+            game.pointer(e.getX() / scale, e.getY() / scale);
+          }
+
+          public void mouseMoved(MouseEvent e) {
+            game.pointer(e.getX() / scale, e.getY() / scale);
           }
         };
     addMouseListener(mouse);
@@ -92,7 +107,7 @@ public final class Desktop extends JPanel implements Surface {
 
   static final class Save implements Game.Store {
     final Properties data = new Properties();
-    final File save = new File("captain.properties");
+    final File save = new File("captain-v2.properties");
 
     Save() {
       if (save.isFile())
@@ -148,8 +163,34 @@ public final class Desktop extends JPanel implements Surface {
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     g.setRenderingHint(
         RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+    int cursor = game.page == Game.Page.PLAY ? Cursor.CROSSHAIR_CURSOR : Cursor.DEFAULT_CURSOR;
+    if (getCursor().getType() != cursor) setCursor(Cursor.getPredefinedCursor(cursor));
     renderer.draw(this);
     g.dispose();
+  }
+
+  final java.util.ArrayDeque<AffineTransform> stack = new java.util.ArrayDeque<>();
+  float opacity = 1;
+
+  public void alpha(double f) {
+    opacity = (float) f;
+  }
+
+  public void push(double x, double y, double a) {
+    stack.push(g.getTransform());
+    g.translate(x, y);
+    g.rotate(a);
+  }
+
+  public void pop() {
+    g.setTransform(stack.pop());
+  }
+
+  public void sector(double x, double y, double r, double a, double half, int color) {
+    g.setColor(new Color(color, true));
+    g.fill(
+        new Arc2D.Double(
+            x - r, y - r, 2 * r, 2 * r, -toDegrees(a + half), toDegrees(2 * half), Arc2D.PIE));
   }
 
   public void box(double x, double y, double w, double h, int color) {
@@ -181,7 +222,9 @@ public final class Desktop extends JPanel implements Surface {
   }
 
   public void image(int i, int sx, int sy, int sw, int sh, double x, double y, double w, double h) {
+    if (opacity < 1) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, opacity));
     g.drawImage(art[i], px(x), px(y), px(x + w), px(y + h), sx, sy, sx + sw, sy + sh, null);
+    if (opacity < 1) g.setComposite(AlphaComposite.SrcOver);
   }
 
   public void shade(double x, double y, double w, double h, int from, int to, boolean vertical) {
@@ -201,7 +244,9 @@ public final class Desktop extends JPanel implements Surface {
         () -> {
           try {
             JFrame f =
-                new JFrame("Tidebreak    |    WASD / 方向键 掌舵     空格 开炮     Shift 冲刺     Esc 暂停或返回");
+                new JFrame(
+                    "Tidebreak    |    WASD / 方向键 掌舵     左键蓄瞄，松开发射     右键取消     空格冲刺     Esc"
+                        + " 暂停或返回");
             Desktop panel = new Desktop();
             f.setContentPane(panel);
             f.pack();

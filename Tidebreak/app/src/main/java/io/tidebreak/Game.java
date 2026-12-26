@@ -27,9 +27,12 @@ final class Game {
   Page page = Page.HOME, backPage = Page.HOME;
   Battle battle;
   int w = 960, h = 540, chapter, unlocked, lesson, stick = -1, trigger = -1;
-  boolean sound, autoStart, fireKey;
+  boolean sound, autoStart, desktop;
+  double aimX, aimY, mouseX, mouseY, enteredAt, stickStart, lastTap = -1;
+  boolean movedStick;
+  static final int MOUSE = 99;
   int keys;
-  double dx, dy, clock, accumulator, finishDelay, tapBuffer;
+  double dx, dy, clock, accumulator, finishDelay;
 
   Game(Store store, Battle.Audio audio) {
     this.store = store;
@@ -49,14 +52,16 @@ final class Game {
 
   void resetInput() {
     keys = 0;
-    dx = dy = tapBuffer = 0;
+    dx = dy = aimX = aimY = 0;
+    lastTap = -1;
     trigger = stick = -1;
-    fireKey = false;
+    if (battle != null) battle.cancelAim();
   }
 
   void show(Page next) {
     resetInput();
     page = next;
+    enteredAt = clock;
     accumulator = 0;
   }
 
@@ -70,6 +75,8 @@ final class Game {
   void start(int index) {
     chapter = index;
     battle = new Battle(index, this::play);
+    mouseX = w * .5 + 200;
+    mouseY = h * .5;
     finishDelay = 0;
     show(Page.PLAY);
   }
@@ -113,8 +120,7 @@ final class Game {
     }
     accumulator += seconds;
     while (accumulator >= Battle.STEP && !battle.ended) {
-      battle.step(dx, dy, trigger != -1 || fireKey || tapBuffer > 0);
-      tapBuffer = max(0, tapBuffer - Battle.STEP);
+      battle.step(dx, dy);
       accumulator -= Battle.STEP;
       if (battle.ended && battle.player.hp > 0) {
         int t = (int) ceil(battle.time);
@@ -138,12 +144,19 @@ final class Game {
       if (hit(x, y, w - 50, 42, 84, 76)) {
         pause();
         play(Battle.CLICK);
-      } else if (hypot(x - (w - 98), y - (h - 99)) <= 78 && trigger == -1) {
+      } else if (desktop) {
+        if (trigger == -1) {
+          trigger = MOUSE;
+          pointer(x, y);
+        }
+      } else if (hypot(x - (w - 243), y - (h - 72)) <= 49) battle.boost();
+      else if (hypot(x - (w - 110), y - (h - 105)) <= 108 && trigger == -1) {
         trigger = id;
-        tapBuffer = .16;
-      } else if (hypot(x - (w - 224), y - (h - 77)) <= 55) battle.boost();
-      else if (x < cx && stick == -1) {
+        move(id, x, y);
+      } else if (x < cx && stick == -1) {
         stick = id;
+        stickStart = clock;
+        movedStick = false;
         move(id, x, y);
       }
       return;
@@ -156,7 +169,7 @@ final class Game {
           store.write("sound", sound ? 1 : 0);
           play(Battle.CLICK);
         } else if (hit(x, y, w * .27, cy + 46, 282, 60)) {
-          if (store.read("learned", 0) == 0) guide(true);
+          if (store.read("learnedV2", 0) == 0) guide(true);
           else show(Page.CHART);
         } else if (hit(x, y, w * .27, cy + 118, 282, 54)) guide(false);
         break;
@@ -178,7 +191,7 @@ final class Game {
             lesson++;
             play(Battle.CLICK);
           } else {
-            store.write("learned", 1);
+            store.write("learnedV2", 1);
             if (autoStart) start(0);
             else back();
           }
@@ -208,11 +221,7 @@ final class Game {
     if (page != Page.PLAY) return;
     if (down) keys |= bit;
     else keys &= ~bit;
-    if (bit == 16) {
-      fireKey = down;
-      if (down) tapBuffer = .16;
-    }
-    if (bit == 32 && down) battle.boost();
+    if ((bit == 16 || bit == 32) && down) battle.boost();
     if (stick == -1) keyDirection();
   }
 
@@ -225,18 +234,59 @@ final class Game {
     }
   }
 
+  void pointer(double x, double y) {
+    mouseX = x;
+    mouseY = y;
+    if (trigger != MOUSE || page != Page.PLAY) return;
+    aimVector(x - w * .5, y - h * .5);
+  }
+
+  void aimVector(double a, double b) {
+    double length = hypot(a, b);
+    // Hysteresis prevents finger jitter from repeatedly cancelling focus.
+    if (length < (battle.aiming ? 10 : 16)) {
+      aimX = aimY = 0;
+      battle.cancelAim();
+      return;
+    }
+    aimX = a / max(59, length);
+    aimY = b / max(59, length);
+    battle.aim(atan2(b, a));
+  }
+
+  void cancelShot() {
+    trigger = -1;
+    aimX = aimY = 0;
+    if (battle != null) battle.cancelAim();
+  }
+
   void move(int id, double x, double y) {
+    if (id == trigger) {
+      if (desktop) pointer(x, y);
+      else aimVector(x - (w - 110), y - (h - 105));
+    }
     if (id != stick) return;
-    double a = x - 110, b = y - (h - 105), scale = max(58, hypot(a, b));
-    dx = a / scale;
-    dy = b / scale;
+    double a = x - 110, b = y - (h - 105), len = hypot(a, b);
+    if (len > 20) movedStick = true;
+    double power = Battle.clamp((len - 8) / 50, 0, 1);
+    dx = power * a / max(1, len);
+    dy = power * b / max(1, len);
   }
 
   void up(int id) {
     if (id == stick) {
+      if (clock - stickStart < .22 && !movedStick) {
+        if (clock - lastTap < .32) {
+          battle.boost();
+          lastTap = -1;
+        } else lastTap = clock;
+      } else lastTap = -1;
       stick = -1;
       keyDirection();
     }
-    if (id == trigger) trigger = -1;
+    if (id == trigger) {
+      battle.release();
+      cancelShot();
+    }
   }
 }
