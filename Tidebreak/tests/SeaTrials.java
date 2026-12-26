@@ -45,7 +45,49 @@ final class SeaTrials {
     return b.hits / (double) total;
   }
 
+  /** Sail both pickup orders, with no boosts or weapons, using the left touch control only. */
+  static void rescueRoutes() {
+    double slowest = 0;
+    int lowestHp = 100;
+    boolean eastFirst = false, westFirst = false;
+    for (int i = 0; i < 60; i++)
+      for (int order = 0; order <= 1; order++) {
+        Game game = new Game(new Regression.Memory(), id -> {});
+        game.start(Mission.RESCUE.ordinal());
+        Battle b = game.battle = new Battle(game.chapter, id -> {}, new Random(6137L * i + 53));
+        Body first = b.boats.get(order);
+        eastFirst |= first.x > 0;
+        westFirst |= first.x < 0;
+        game.down(3, 110, game.h - 105);
+        for (int tick = 0; tick < 500 && !b.ended; tick++) {
+          Body target =
+              b.boats.size() == 2 ? first : b.boats.size() == 1 ? b.boats.get(0) : b.harbor;
+          double a = b.player.bearing(target);
+          game.move(3, 110 + 60 * cos(a), game.h - 105 + 60 * sin(a));
+          game.tick(.1);
+        }
+        game.up(3);
+        check(
+            b.ended
+                && b.player.hp > 0
+                && b.salvos == 0
+                && b.towed.size() == 2
+                && b.player.range(b.harbor) <= 53,
+            "unarmed rescue " + i + "/" + order);
+        check(b.time < b.mission.par, "rescue time medal reachable " + i + "/" + order);
+        slowest = max(slowest, b.time);
+        lowestHp = min(lowestHp, b.player.hp);
+      }
+    check(eastFirst && westFirst, "both rescue approaches");
+    System.out.printf(
+        Locale.ROOT,
+        "120 unarmed rescues, both pickup orders, slowest %.1f s, minimum HP %d%n",
+        slowest,
+        lowestHp);
+  }
+
   static void simulate() {
+    rescueRoutes();
     double previous = 1.1;
     for (int range : new int[] {150, 300, 450}) {
       double full = rate(range, FOCUS_TIME), medium = rate(range, 1.55), quick = rate(range, .45);
