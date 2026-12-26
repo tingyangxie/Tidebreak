@@ -30,6 +30,7 @@ final class Game {
   boolean sound, autoStart, desktop;
   double aimX, aimY, mouseX, mouseY, enteredAt, stickStart, lastTap = -1;
   boolean movedStick;
+  double centerTime = -1;
   static final int MOUSE = 99;
   int keys;
   double dx, dy, clock, accumulator, finishDelay;
@@ -55,6 +56,7 @@ final class Game {
     dx = dy = aimX = aimY = 0;
     lastTap = -1;
     trigger = stick = -1;
+    centerTime = -1;
     if (battle != null) battle.cancelAim();
   }
 
@@ -114,12 +116,16 @@ final class Game {
     if (battle.ended) {
       battle.fade(seconds);
       finishDelay += seconds;
-      if (finishDelay >= .58)
+      if (finishDelay >= .76)
         show(battle.player.hp <= 0 ? Page.LOST : chapter == 2 ? Page.COMPLETE : Page.WON);
       return;
     }
     accumulator += seconds;
     while (accumulator >= Battle.STEP && !battle.ended) {
+      if (centerTime >= 0) {
+        centerTime += Battle.STEP;
+        if (centerTime >= .1) battle.cancelAim();
+      }
       battle.step(dx, dy);
       accumulator -= Battle.STEP;
       if (battle.ended && battle.player.hp > 0) {
@@ -246,9 +252,11 @@ final class Game {
     // Hysteresis prevents finger jitter from repeatedly cancelling focus.
     if (length < (battle.aiming ? 10 : 16)) {
       aimX = aimY = 0;
-      battle.cancelAim();
+      // Passing across the hub during a fast reversal should not lose an entire charge.
+      if (centerTime < 0) centerTime = 0;
       return;
     }
+    centerTime = -1;
     aimX = a / max(59, length);
     aimY = b / max(59, length);
     battle.aim(atan2(b, a));
@@ -256,6 +264,7 @@ final class Game {
 
   void cancelShot() {
     trigger = -1;
+    centerTime = -1;
     aimX = aimY = 0;
     if (battle != null) battle.cancelAim();
   }
@@ -285,7 +294,7 @@ final class Game {
       keyDirection();
     }
     if (id == trigger) {
-      battle.release();
+      if (centerTime < 0) battle.release();
       cancelShot();
     }
   }

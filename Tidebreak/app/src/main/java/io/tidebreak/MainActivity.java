@@ -138,7 +138,11 @@ public final class MainActivity extends Activity {
                   prefs.edit().putInt(k, v).apply();
                 }
               },
-              i -> pool.play(fx[i], .53f, .53f, 1, 0, 1));
+              i -> {
+                pool.play(fx[i], .53f, .53f, 1, 0, 1);
+                if (i == Battle.READY) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                if (i == Battle.BREAKER) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+              });
       renderer = new Renderer(game);
     }
 

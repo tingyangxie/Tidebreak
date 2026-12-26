@@ -535,6 +535,23 @@ final class Renderer {
         b.angle,
         size * (1 + air * .11));
     if (b.flash > 0) dot(x, y - z, 16, 0x8affcf75);
+    if (b.muzzle > 0 && b.kind == 0) {
+      for (int i = -2; i <= 2; i++) {
+        double j = abs(.21 - b.muzzle - (i + 2) * .025);
+        if (j > .083) continue;
+        double angle = b.shotAngle;
+        double px = x + cos(angle) * 29 - sin(angle) * i * 8,
+            py = y + sin(angle) * 29 + cos(angle) * i * 8;
+        line(px, py, px + cos(angle) * 14, py + sin(angle) * 14, 5, 0xffff9e3a);
+        dot(px, py, 7 * (1 - j / .083), ICE);
+      }
+    }
+    if (b.feedback > 0) {
+      double y2 = y + 45 - (.52 - b.feedback) * 29;
+      String caption = b.volleyHits >= 5 ? "全弹命中" : "−" + 6 * b.volleyHits;
+      label(caption, x + 2, y2 + 2, 17, INK);
+      label(caption, x, y2, 17, b.volleyHits >= 5 ? GOLD : ICE);
+    }
   }
 
   void sea(boolean active) {
@@ -568,7 +585,22 @@ final class Renderer {
     tide(b, ox, oy);
     wake(p, ox, oy, b.level > 0);
     for (Body e : b.enemies) wake(e, ox, oy, b.level > 0);
-    for (Body k : b.kits) kit(ox + k.x, oy + k.y + sin(b.time * 4) * 3);
+    for (Body wreck : b.wrecks) {
+      double x = ox + wreck.x, y = oy + wreck.y, f = wreck.sinkAge / .72;
+      ring(x, y, 21 + 49 * f, 2, ((int) (185 * (1 - f)) << 24) | 0xc5ffff);
+      s.alpha(1 - f * f);
+      ship(
+          wreck.kind,
+          x,
+          y + 14 * f,
+          wreck.angle + .87 * f,
+          (wreck.kind == 2 ? 1.67 : 1.26) * (1 - .53 * f));
+      s.alpha(1 - f);
+      s.image(8, 0, 0, 96, 96, x - 93, y - 93, 186, 186);
+      s.alpha(1);
+    }
+    for (Body k : b.kits)
+      if (!b.wrecks.contains(k) || k.sinkAge > .41) kit(ox + k.x, oy + k.y + sin(b.time * 4) * 3);
     if (b.level == 2) {
       double x = ox + b.stormX, y = oy + b.stormY;
       if (b.stormTimer < 1.6) {
@@ -599,7 +631,8 @@ final class Renderer {
         double x = ox + e.x, y = oy + e.y;
         cone(x, y, e.aim, b.enemySpread(e), 515, true, false);
       }
-    if (b.aiming) cone(u, v, b.direction, spread(b.focus), RANGE, false, b.focus >= FOCUS_TIME);
+    if (b.aiming && game.centerTime < 0)
+      cone(u, v, b.direction, spread(b.focus), RANGE, false, b.focus >= FOCUS_TIME);
     for (Body e : b.enemies) {
       double x = ox + e.x, y = oy + e.y;
       double size = e.kind == 2 ? 1.67 : 1.14;
@@ -625,17 +658,25 @@ final class Renderer {
       dot(u, v, 48, 0x567afffa);
       ring(u, v, 48, 3, FOAM);
     }
-    vessel(p, u, v, 1.43, b.time);
-    if (b.aiming) aimOverlay(b, ox, oy, u, v);
-    if (b.waveNotice > 0) {
+    if (p.hp > 0) vessel(p, u, v, 1.43, b.time);
+    if (b.aiming && game.centerTime < 0) aimOverlay(b, ox, oy, u, v);
+    if (b.waveNotice > 0 && !b.ended) {
       panel(cx, cy - 94, 184, 34, NAVY, FOAM);
       label("浪击  ·  重新蓄瞄", cx, cy - 94, 16, ICE);
     } else if (b.dry > 0) label("正在装填", cx, cy - 85, 17, GOLD);
-    arrow(u + cos(p.angle) * 60, v + sin(p.angle) * 60, p.angle, FOAM);
-    if (b.repair > 0) label("耐久 +25", u, v - 82, 19, FOAM);
+    if (!b.ended) arrow(u + cos(p.angle) * 60, v + sin(p.angle) * 60, p.angle, FOAM);
+    if (b.repair > 0) label("耐久 +25", u, v + 85, 19, FOAM);
     for (Shot q : b.shots) {
+      if (q.delay > 0) continue;
       double x = ox + q.x, y = oy + q.y;
-      line(x, y, x - q.vx * .047, y - q.vy * .047, 4, q.hostile ? 0xccff7758 : 0xbaefffff);
+      double trail = q.hostile ? .047 : .023;
+      line(
+          x,
+          y,
+          x - q.vx * trail,
+          y - q.vy * trail,
+          4,
+          q.hostile ? 0xccff7758 : q.precise ? 0xeeffe08a : 0xbaefffff);
       dot(x, y, q.hostile ? 8 : 5, q.hostile ? RED : INK);
       dot(x, y, q.hostile ? 5 : 3, q.hostile ? INK : GOLD);
     }
@@ -684,7 +725,9 @@ final class Renderer {
       label(
           b.player.cd > 0
               ? "装填"
-              : b.aiming ? ready ? "精准 · 松手" : "松手发射" : game.trigger >= 0 ? "松手取消" : "拖动瞄准",
+              : game.centerTime >= 0
+                  ? "松手取消"
+                  : b.aiming ? ready ? "精准 · 松手" : "松手发射" : game.trigger >= 0 ? "松手取消" : "拖动瞄准",
           x,
           y + 90,
           15,

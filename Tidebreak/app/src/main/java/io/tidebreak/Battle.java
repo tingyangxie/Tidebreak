@@ -34,7 +34,8 @@ final class Battle {
   static final class Body {
     double x, y, angle, speed, cd, flash, aim, warning;
     int crossed;
-    double lift, muzzle, shotAngle;
+    double lift, muzzle, shotAngle, sinkAge, feedback;
+    int volleyHits;
     int kind, hp, maxHp;
     // A ring buffer keeps the wake attached to the historical heading through turns.
     static final int TRAIL = 38;
@@ -73,15 +74,16 @@ final class Battle {
       y += sin(angle) * speed * STEP;
       flash = max(0, flash - STEP);
       lift = max(0, lift - STEP);
+      feedback = max(0, feedback - STEP);
       muzzle = max(0, muzzle - STEP);
       cd = max(0, cd - STEP);
     }
   }
 
   static final class Shot {
-    double x, y, vx, vy, life;
+    double x, y, vx, vy, life, delay;
     int damage;
-    boolean hostile;
+    boolean hostile, precise;
 
     Shot(Body b, double a, double offset, boolean hostile, int damage, double speed) {
       x = b.x + cos(a) * 14 - sin(a) * offset;
@@ -110,6 +112,7 @@ final class Battle {
   }
 
   final ArrayList<Body> enemies = new ArrayList<>(), kits = new ArrayList<>();
+  final ArrayList<Body> wrecks = new ArrayList<>();
   final ArrayList<Shot> shots = new ArrayList<>();
   final Speck[] spray = new Speck[650];
   final Body player = new Body(0, 0, -PI / 2, 0, 100);
@@ -121,7 +124,7 @@ final class Battle {
   boolean ended;
   final Random dispersion;
   boolean aiming;
-  double focus, direction, waveNotice, recoil, lastSpread, turnRate, dry;
+  double focus, direction, waveNotice, lastSpread, turnRate, dry;
   int disrupted;
   final Swell swell = new Swell();
   double nextWave = 1.4;
@@ -225,12 +228,15 @@ final class Battle {
     // Stratification keeps a quick shot broad without making individual pellets predictable.
     for (int i = 0; i < 5; i++) {
       double offset = lastSpread * (2 * (i + dispersion.nextDouble()) / 5 - 1);
-      shots.add(new Shot(player, direction + offset, 0, false, 6, MUZZLE_SPEED));
+      Shot shell = new Shot(player, direction + offset, 0, false, 6, MUZZLE_SPEED);
+      shell.delay = i * STEP * 1.5;
+      shell.precise = focus >= FOCUS_TIME;
+      shots.add(shell);
     }
     player.cd = RELOAD;
     salvos++;
     smoke(player, direction);
-    recoil = .18;
+
     shake = 2.6;
     sound.play(FIRE);
     cancelAim();
@@ -301,6 +307,11 @@ final class Battle {
         p.life -= seconds;
       }
     shake = max(0, shake - seconds * 27);
+    for (int i = wrecks.size() - 1; i >= 0; i--) {
+      Body wreck = wrecks.get(i);
+      wreck.sinkAge += seconds;
+      if (wreck.sinkAge >= .72) wrecks.remove(i);
+    }
   }
 
   void step(double dx, double dy) {
@@ -329,14 +340,15 @@ final class Battle {
     p.speed = dash > 0 ? 308 : p.speed + (cruise - p.speed) * (p.speed > cruise ? .085 : .108);
     p.move();
     wake(p);
-    recoil = max(0, recoil - STEP);
+
     waveNotice = max(0, waveNotice - STEP);
     dry = max(0, dry - STEP);
-    if (aiming && focus < FOCUS_TIME) {
+    int beforeWave = disrupted;
+    waves();
+    if (aiming && disrupted == beforeWave && focus < FOCUS_TIME) {
       focus = min(FOCUS_TIME, focus + STEP);
       if (focus >= FOCUS_TIME) sound.play(READY);
     }
-    waves();
     for (int i = 0; i < enemies.size(); i++) enemy(enemies.get(i), i);
     if (level == 2) storm();
     projectiles();
@@ -353,6 +365,12 @@ final class Battle {
 
     if (p.hp <= 0 || enemies.isEmpty()) {
       ended = true;
+      if (p.hp <= 0) {
+        wrecks.add(p);
+        burst(p, 0xff9147, 48);
+        burst(p, 0xffd259, 18);
+      }
+      shots.clear();
       cancelAim();
       sound.play(p.hp > 0 ? WIN : LOSS);
     }
@@ -441,6 +459,10 @@ final class Battle {
   void projectiles() {
     for (int i = shots.size() - 1; i >= 0; i--) {
       Shot s = shots.get(i);
+      if (s.delay > 0) {
+        s.delay -= STEP;
+        continue;
+      }
       s.x += s.vx * STEP;
       s.y += s.vy * STEP;
       s.life -= STEP;
@@ -456,6 +478,8 @@ final class Battle {
           hits++;
           s.life = 0;
           if (b.flash <= 0) sound.play(IMPACT);
+          b.volleyHits = b.feedback > 0 ? b.volleyHits + 1 : 1;
+          b.feedback = .52;
           b.flash = .16;
           b.hp -= s.damage;
           burst(b, 0xffd47a, 6);
@@ -463,6 +487,7 @@ final class Battle {
             burst(b, 0xff7f31, 44);
             burst(b, 0xffeb9b, 28);
             enemies.remove(j);
+            wrecks.add(b);
             kits.add(b);
             shake = 4;
             sound.play(SINK);

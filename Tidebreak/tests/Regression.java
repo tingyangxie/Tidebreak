@@ -51,6 +51,12 @@ class Regression {
     g.tick(.1);
     check(g.battle.aiming && g.dy < -.95 && g.battle.salvos == 0, "independent hands");
     g.move(3, w - 110, h - 105);
+    g.tick(.05);
+    g.move(3, w - 165, h - 105);
+    check(
+        g.battle.focus > .1 && cos(g.battle.direction) < -.99,
+        "crossing hub preserves accumulated aim");
+    g.move(3, w - 110, h - 105);
     g.up(3);
     check(!g.battle.aiming && g.stick == 7 && g.battle.salvos == 0, "cancel by centering");
     g.down(2, w - 55, h - 105);
