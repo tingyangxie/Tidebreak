@@ -1,0 +1,244 @@
+package io.tidebreak;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.content.res.AssetFileDescriptor;
+import android.graphics.*;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
+import android.os.Bundle;
+import android.view.*;
+import java.io.IOException;
+import java.io.InputStream;
+
+public final class MainActivity extends Activity {
+  private Board board;
+
+  @Override
+  public void onCreate(Bundle saved) {
+    super.onCreate(saved);
+    board = new Board();
+    setContentView(board);
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    board.running = true;
+    board.last = 0;
+    board.invalidate();
+  }
+
+  @Override
+  protected void onPause() {
+    board.running = false;
+    board.game.pause();
+    board.pool.autoPause();
+    super.onPause();
+  }
+
+  @Override
+  protected void onDestroy() {
+    board.pool.release();
+    super.onDestroy();
+  }
+
+  @Override
+  public void onWindowFocusChanged(boolean focus) {
+    super.onWindowFocusChanged(focus);
+    if (focus) {
+      getWindow()
+          .getDecorView()
+          .setSystemUiVisibility(
+              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                  | View.SYSTEM_UI_FLAG_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                  | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    } else if (board != null) board.game.pause();
+  }
+
+  @Override
+  public void onBackPressed() {
+    if (board.game.page == Game.Page.HOME) super.onBackPressed();
+    else board.game.back();
+  }
+
+  @Override
+  public boolean dispatchKeyEvent(KeyEvent e) {
+    int bit =
+        switch (e.getKeyCode()) {
+          case KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_DPAD_LEFT -> 1;
+          case KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_DPAD_RIGHT -> 2;
+          case KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_DPAD_UP -> 4;
+          case KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_DPAD_DOWN -> 8;
+          case KeyEvent.KEYCODE_SPACE -> 16;
+          case KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> 32;
+          default -> 0;
+        };
+    if (bit == 0 || board.game.page != Game.Page.PLAY) return super.dispatchKeyEvent(e);
+    if (e.getRepeatCount() == 0) board.game.key(bit, e.getAction() == KeyEvent.ACTION_DOWN);
+    return true;
+  }
+
+  final class Board extends View implements Surface {
+    final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint pixels = new Paint();
+    final Rect source = new Rect();
+    final RectF dest = new RectF();
+    final Bitmap[] art = new Bitmap[5];
+    final int[] fx = new int[8];
+    final SoundPool pool;
+    final Game game;
+    final Renderer renderer;
+    Canvas canvas;
+    boolean running;
+    long last;
+    float scale = 1;
+
+    Board() {
+      super(MainActivity.this);
+      setKeepScreenOn(true);
+      pool =
+          new SoundPool.Builder()
+              .setMaxStreams(9)
+              .setAudioAttributes(
+                  new AudioAttributes.Builder()
+                      .setUsage(AudioAttributes.USAGE_GAME)
+                      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                      .build())
+              .build();
+      String[] names = {"fleet", "ocean0", "ocean1", "ocean2", "coast"};
+      try {
+        for (int i = 0; i < names.length; i++) {
+          try (InputStream in = getAssets().open(names[i] + ".png")) {
+            art[i] = BitmapFactory.decodeStream(in);
+          }
+        }
+        for (int i = 0; i < fx.length; i++) {
+          try (AssetFileDescriptor fd = getAssets().openFd("fx" + i + ".wav")) {
+            fx[i] = pool.load(fd, 1);
+          }
+        }
+      } catch (IOException e) {
+        throw new IllegalStateException(e);
+      }
+      SharedPreferences prefs = getSharedPreferences("captain", MODE_PRIVATE);
+      game =
+          new Game(
+              new Game.Store() {
+                public int read(String k, int fallback) {
+                  return prefs.getInt(k, fallback);
+                }
+
+                public void write(String k, int v) {
+                  prefs.edit().putInt(k, v).apply();
+                }
+              },
+              i -> pool.play(fx[i], .53f, .53f, 1, 0, 1));
+      renderer = new Renderer(game);
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+      long now = System.nanoTime();
+      scale = Math.min(getWidth() / 864f, getHeight() / 540f);
+      if (scale <= 0) return;
+      game.w = Math.round(getWidth() / scale);
+      game.h = Math.round(getHeight() / scale);
+      if (running && last != 0) game.tick((now - last) / 1e9);
+      last = now;
+      canvas = c;
+      c.save();
+      c.scale(scale, scale);
+      renderer.draw(this);
+      c.restore();
+      canvas = null;
+      if (running) postInvalidateOnAnimation();
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+      int i = e.getActionIndex(), id = e.getPointerId(i);
+      switch (e.getActionMasked()) {
+        case MotionEvent.ACTION_DOWN:
+        case MotionEvent.ACTION_POINTER_DOWN:
+          game.down(id, e.getX(i) / scale, e.getY(i) / scale);
+          break;
+        case MotionEvent.ACTION_MOVE:
+          for (int j = 0; j < e.getPointerCount(); j++)
+            game.move(e.getPointerId(j), e.getX(j) / scale, e.getY(j) / scale);
+          break;
+        case MotionEvent.ACTION_UP:
+          game.up(id);
+          performClick();
+          break;
+        case MotionEvent.ACTION_POINTER_UP:
+          game.up(id);
+          break;
+        case MotionEvent.ACTION_CANCEL:
+          game.resetInput();
+          break;
+      }
+      return true;
+    }
+
+    @Override
+    public boolean performClick() {
+      super.performClick();
+      return true;
+    }
+
+    public void box(double x, double y, double w, double h, int color) {
+      pixels.setColor(color);
+      canvas.drawRect((float) x, (float) y, (float) (x + w), (float) (y + h), pixels);
+    }
+
+    public void line(double x, double y, double x2, double y2, double d, int color) {
+      paint.setColor(color);
+      paint.setStrokeWidth((float) d);
+      canvas.drawLine((float) x, (float) y, (float) x2, (float) y2, paint);
+    }
+
+    public void circle(double x, double y, double r, double d, int color) {
+      paint.setColor(color);
+      paint.setStyle(d > 0 ? Paint.Style.STROKE : Paint.Style.FILL);
+      paint.setStrokeWidth((float) d);
+      canvas.drawCircle((float) x, (float) y, (float) r, paint);
+      paint.setStyle(Paint.Style.FILL);
+    }
+
+    public void text(String str, double x, double y, double z, int color, boolean bold) {
+      paint.setColor(color);
+      paint.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+      paint.setTextSize((float) z);
+      paint.setTextAlign(Paint.Align.CENTER);
+      canvas.drawText(str, (float) x, (float) y - (paint.ascent() + paint.descent()) * .5f, paint);
+    }
+
+    public void image(
+        int i, int sx, int sy, int sw, int sh, double x, double y, double w, double h) {
+      source.set(sx, sy, sx + sw, sy + sh);
+      dest.set((float) x, (float) y, (float) (x + w), (float) (y + h));
+      pixels.setColor(Color.WHITE);
+      pixels.setFilterBitmap(false);
+      canvas.drawBitmap(art[i], source, dest, pixels);
+    }
+
+    public void shade(double x, double y, double w, double h, int from, int to, boolean vertical) {
+      paint.setColor(Color.WHITE);
+      paint.setShader(
+          new LinearGradient(
+              (float) x,
+              (float) y,
+              (float) (x + (vertical ? 0 : w)),
+              (float) (y + (vertical ? h : 0)),
+              from,
+              to,
+              Shader.TileMode.CLAMP));
+      canvas.drawRect((float) x, (float) y, (float) (x + w), (float) (y + h), paint);
+      paint.setShader(null);
+    }
+  }
+}

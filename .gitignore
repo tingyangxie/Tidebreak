@@ -1,0 +1,9 @@
+/.tools/
+/交付/
+/试玩版/
+/*.mp4
+/*.docx
+/*.png
+/*.properties
+/*.md
+.DS_Store
