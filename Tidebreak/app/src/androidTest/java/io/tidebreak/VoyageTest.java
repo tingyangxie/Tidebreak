@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.*;
+import java.io.*;
 
 /** Device test in a separate APK. Only sends touch events. Never changes game state directly. */
 public class VoyageTest extends Instrumentation {
@@ -18,11 +19,65 @@ public class VoyageTest extends Instrumentation {
   long downTime;
   int w, h;
   float scale;
-  final StringBuilder effects = new StringBuilder();
+  boolean capture;
+  Tap audio;
+  long origin;
+
+  // Optional test-only copy of the final interleaved mix. No microphone or system recording.
+  static final class Tap implements Soundscape.Device {
+    final Soundscape.Device downstream;
+    BufferedOutputStream stream;
+    final byte[] bytes = new byte[Soundscape.BLOCK * 4];
+    long frames;
+
+    Tap(Soundscape.Device downstream, File dir, boolean capture) throws IOException {
+      this.downstream = downstream;
+      if (capture)
+        stream = new BufferedOutputStream(new FileOutputStream(new File(dir, "mix.pcm")), 65536);
+    }
+
+    public void open() {}
+
+    public void write(short[] samples) throws IOException {
+      synchronized (this) {
+        if (stream != null) {
+          for (int i = 0; i < samples.length; ++i) {
+            bytes[i * 2] = (byte) samples[i];
+            bytes[i * 2 + 1] = (byte) (samples[i] >> 8);
+          }
+          stream.write(bytes);
+        }
+        frames += samples.length / 2;
+      }
+      downstream.write(samples);
+    }
+
+    public synchronized void close() {
+      if (stream != null) {
+        try {
+          stream.close();
+        } catch (IOException e) {
+          throw new UncheckedIOException(e);
+        } finally {
+          stream = null;
+        }
+      }
+    }
+  }
+
+  void stopTap() {
+    if (audio == null) return;
+    board.mixer.device = audio.downstream;
+    audio.close();
+    result.putLong("frames", audio.frames);
+    result.putLong("elapsed", SystemClock.elapsedRealtime() - origin);
+    audio = null;
+  }
 
   @Override
   public void onCreate(Bundle args) {
     super.onCreate(args);
+    capture = args != null && "yes".equals(args.getString("capture"));
     start();
   }
 
@@ -39,28 +94,20 @@ public class VoyageTest extends Instrumentation {
                 (MainActivity.Board)
                     ((ViewGroup) activity.findViewById(android.R.id.content)).getChildAt(0);
             game = board.game;
-            // Log cue times so a silent emulator recording can use the game's own audio.
-            Battle.Audio original = game.audio;
-            long origin = SystemClock.elapsedRealtime();
-            game.audio =
-                id -> {
-                  effects
-                      .append(SystemClock.elapsedRealtime() - origin)
-                      .append(',')
-                      .append(id)
-                      .append(' ');
-                  original.play(id);
-                };
             w = game.w;
             h = game.h;
             scale = board.scale;
           });
+      if (board.mixer.failure != null) throw board.mixer.failure;
+      audio = new Tap(board.mixer.device, getTargetContext().getFilesDir(), capture);
+      origin = SystemClock.elapsedRealtime();
+      board.mixer.device = audio;
       expect(Game.Page.HOME);
       tap(w * .27, h / 2. + 46);
       if (game.page == Game.Page.CHART) {
         tap(w - 74, 45);
       }
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < Game.LESSONS; i++) {
         expect(Game.Page.GUIDE);
         sleep(1100);
         tap(w / 2. + 216, h / 2. + 149);
@@ -111,9 +158,13 @@ public class VoyageTest extends Instrumentation {
       tap(w / 2. - 126, h / 2. + 142);
       expect(Game.Page.HOME);
       sleep(650);
-      result.putString("effects", effects.toString());
+      stopTap();
+      if (board.mixer.failure != null) throw board.mixer.failure;
+      if (abs(result.getLong("frames") * 1000. / Soundscape.RATE / result.getLong("elapsed") - 1)
+          > .05) throw new AssertionError("Audio clock drift exceeds 5%");
       finish(Activity.RESULT_OK, result);
     } catch (Throwable t) {
+      stopTap();
       result.putString("error", android.util.Log.getStackTraceString(t));
       finish(Activity.RESULT_CANCELED, result);
     }

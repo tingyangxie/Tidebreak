@@ -1,0 +1,122 @@
+package io.tidebreak;
+
+import static io.tidebreak.Battle.*;
+import static io.tidebreak.Regression.check;
+import static java.lang.Math.*;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.util.Locale;
+
+/** Renders actual game assets off-line. No speaker or microphone is required. */
+final class SoundCheck {
+  static Soundscape load(long seed) throws IOException {
+    return new Soundscape(name -> new FileInputStream("app/src/main/assets/" + name), seed);
+  }
+
+  static final class Readout {
+    long frames, left, right, hash = 17, difference;
+    int peak;
+
+    void add(short[] samples) {
+      for (int i = 0; i < samples.length; i += 2) {
+        int a = samples[i], b = samples[i + 1];
+        left += (long) a * a;
+        right += (long) b * b;
+        difference += abs(a - b);
+        peak = max(peak, max(abs(a), abs(b)));
+        hash = (hash * 31 + a) * 31 + b;
+        frames++;
+      }
+    }
+
+    double rms() {
+      return sqrt((left + right) / (frames * 2.));
+    }
+  }
+
+  static Readout render(Soundscape mix, int blocks) {
+    short[] pcm = new short[Soundscape.BLOCK * 2];
+    Readout data = new Readout();
+    for (int j = 0; j < blocks; j++) {
+      mix.render(pcm);
+      data.add(pcm);
+    }
+    return data;
+  }
+
+  static Readout shot(int x, int y) throws IOException {
+    Soundscape mix = load(3981);
+    mix.at(FIRE, x, y);
+    return render(mix, 180);
+  }
+
+  public static void main(String[] args) throws Exception {
+    Readout west = shot(-265, 0), east = shot(265, 0), near = shot(0, 0), far = shot(0, 600);
+    check(west.left > 3 * west.right && east.right > 3 * east.left, "audible bearing");
+    check(west.left == east.right && west.right == east.left, "mirror symmetry");
+    check(near.rms() > far.rms() * 2 && far.rms() > 10, "attenuate distant guns");
+    check(shot(818, 0).peak == 0, "out-of-earshot culling");
+    Soundscape mix = load(99);
+    int events = 0;
+    for (int id = 0; id < FX_COUNT; id++) {
+      mix.play(id);
+      Readout first = render(mix, id == GULL ? 1520 : 520);
+      mix.play(id);
+      Readout next = render(mix, 520);
+      check(first.peak > 300 && next.peak > 300, "audible " + id);
+      check(first.hash != next.hash, "vary successive cues " + id);
+      events += Soundscape.COUNTS[id];
+    }
+    Soundscape ref = load(7), fast = load(7);
+    ref.play(BREAKER);
+    fast.play(BREAKER);
+    fast.play(BREAKER);
+    check(render(ref, 210).hash == render(fast, 210).hash, "suppress duplicate wave");
+    Game game = new Game(new Regression.Memory(), mix);
+    game.start(0);
+    render(mix, 200);
+    Readout harbor = render(mix, 260);
+    check(harbor.rms() > 30 && harbor.difference > harbor.frames * 20, "stereo sea");
+    game.battle.player.x += 1.9;
+    mix.scene(game);
+    render(mix, 50);
+    Readout moving = render(mix, 260);
+    check(moving.rms() > harbor.rms() * 1.12, "speed brings in bow wash");
+    game.start(2);
+    Readout storms = new Readout();
+    short[] out = new short[Soundscape.BLOCK * 2];
+    for (int i = 0; i < 2000; i++) {
+      game.battle.time = i * .01;
+      mix.scene(game);
+      if (i % 7 == 0) mix.play(i / 7 % FX_COUNT);
+      mix.render(out);
+      storms.add(out);
+    }
+    check(storms.peak > 10000 && storms.peak < 31500, "overload limiter");
+    game.pause();
+    render(mix, 400);
+    check(render(mix, 10).peak == 0, "pause fades to silence");
+    game.back();
+    mix.play(BROADSIDE);
+    check(render(mix, 15).peak > 3000, "back to sea");
+    game.sound = false;
+    mix.scene(game);
+    render(mix, 5);
+    mix.play(BROADSIDE);
+    check(render(mix, 100).peak == 0, "mute ambience and cannon");
+    game.sound = true;
+    mix.scene(game);
+    mix.foreground(false);
+    check(render(mix, 50).peak == 0, "background silence");
+    mix.foreground(true);
+    check(render(mix, 50).peak > 100, "foreground resumes");
+    System.out.printf(
+        Locale.ROOT,
+        "%d cues + 4 loops. Stationary / moving RMS %.0f / %.0f. Stress peak %.1f dBFS.%n",
+        events,
+        harbor.rms(),
+        moving.rms(),
+        20 * log10(storms.peak / 32768.));
+  }
+}

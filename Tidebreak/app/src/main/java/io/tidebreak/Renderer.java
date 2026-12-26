@@ -15,7 +15,8 @@ final class Renderer {
       RED = 0xffff6759;
   final Game game;
   Surface s;
-  double w, h, cx, cy, t;
+  double w, h, cx, cy, t, ox, oy;
+  final Navigation navigation = new Navigation(this);
 
   Renderer(Game game) {
     this.game = game;
@@ -176,6 +177,8 @@ final class Renderer {
   }
 
   void motionButton() {
+    panel(w - 51, 43, 66, 46, 0xd5072135, 0xff83babc);
+    label(game.sound ? "音效 开" : "音效 关", w - 51, 43, 15, ICE);
     panel(w - 165, 43, 133, 46, 0xf0072135, game.calm ? FOAM : GREY);
     label(game.calm ? "低动态  ·  开" : "低动态  ·  关", w - 165, 43, 16, game.calm ? FOAM : ICE);
   }
@@ -203,8 +206,6 @@ final class Renderer {
     icon(7, x - 139, cy + 117, 38);
     label("萤潮寻宝", x - 68, cy + 117, 20, ICE);
     button(x + 84, cy + 118, 152, 54, "航海手册", false);
-    panel(w - 51, 43, 66, 46, 0xd5072135, 0xff83babc);
-    label(game.sound ? "音效 开" : "音效 关", w - 51, 43, 15, ICE);
     motionButton();
     int total = game.stars[0] + game.stars[1] + game.stars[2];
     label("航海勋章    " + total + " / 9", x, cy + 181, 16, GREY);
@@ -247,12 +248,13 @@ final class Renderer {
     {"双手操舵", "左摇杆控制航向和速度，松开逐渐停船。", "拖动右摇杆选择炮口方向，松手发射。", "右摇杆拉回中心可以取消，双击左舵冲刺。", "依次完成拦截、救援与旗舰决战。"},
     {
       "蓄瞄与提前量",
-      "每轮三发，蓄瞄至少 0.36 秒才能开炮。",
-      "约两秒变金，全中可造成 96 点伤害。",
-      "首关菱形提示提前量，之后自行预判。",
-      "红线是敌舰的射界，收窄时及时转舵。"
+      "按住至少 0.36 秒，松手打出三发。",
+      "约两秒变金，全中造成 96 点基础伤害。",
+      "金色扇区里仍有散布，近射更准。",
+      "首关瞄准菱形，避开收窄的红色射界。"
     },
-    {"踏浪与闪避", "白浪会打断双方瞄准，按住可以重新蓄瞄。", "冲刺能躲炮弹和落雷，仍会被浪打断。", "绿色补给修复 25 点，耐久归零可重试。", "右上角暂停，随时可查看手册。"}
+    {"踏浪与闪避", "白浪打断双方蓄瞄，按住可重新蓄瞄。", "冲刺能躲炮弹和落雷，仍会被浪打断。", "绿色补给修复 25 点，耐久归零可重试。", "右上角暂停，可调音效和低动态。"},
+    {"看海图找航向", "海图白框是视野，青色箭头是你的船。", "先击沉红帆，下一关接两艘金色小艇。", "跟着青色路标返港，最后击沉紫帆旗舰。", "用时只影响勋章，超时仍能通关。"}
   };
   static final String[] DESKTOP = {
     "键鼠操舵",
@@ -264,18 +266,19 @@ final class Renderer {
 
   void guide() {
     int i = game.lesson;
-    if (i == Game.NIGHT) {
+    if (i == Game.NIGHT_LESSON) {
       NightView.guide(this);
       return;
     }
-    background(i, -cx, -cy);
+    int scene = i == 3 ? 1 : i;
+    background(scene, -cx, -cy);
     box(0, 0, w, h, 0x94041829);
     panel(cx, cy, 736, 426, 0xf9092237, 0xff6598a1);
     label("航海手册    /    0" + (i + 1), cx, cy - 171, 18, GOLD);
     label("×", cx + 324, cy - 174, 31, GREY);
     line(cx - 320, cy - 140, cx + 320, cy - 140, 1, EDGE);
     double x = cx - 210, y = cy - 12;
-    s.image(i + 1, 50, 60, 210, 210, x - 110, y - 110, 220, 220);
+    s.image(scene + 1, 50, 60, 210, 210, x - 110, y - 110, 220, 220);
     if (i == 0) {
       double a = t * 1.4;
       ship(0, x, y - 12, a, 1.65);
@@ -291,21 +294,48 @@ final class Renderer {
       ship(0, x - 62, y + 12, -PI / 2, 1.15);
       ship(1, x + 60, y + 12, PI / 2, 1.2);
       diamond(x + 57, y - 13, 7, GOLD);
-    } else {
+    } else if (i == 2) {
       double sx = x - 110 + (t % 2) * 110;
       s.image(5, (int) (t * 9) % 8 * 128 + 61, 0, 40, 128, sx - 17, y - 106, 34, 212);
       ring(x - 17, y + 25, 45, 3, RED);
       ring(x - 17, y + 25, 44 * (1 - t % 1), 2, RED);
       ship(0, x - 17, y + 45 - (t % 2) * 60, -PI / 2, 1.4);
       kit(x + 64, y - 56);
+    } else {
+      panel(x, y, 212, 170, 0xed061e30, 0xff699ca5);
+      for (int j = -2; j <= 2; j++) {
+        line(x - 99, y + j * 30, x + 99, y + j * 30, 1, EDGE);
+        line(x + 40 * j, y - 80, x + 40 * j, y + 80, 1, EDGE);
+      }
+      double a = t * .44, px = x + 42 * cos(a), py = y + 23 * sin(a);
+      box(px - 41, py - 24, 82, 48, 0x3755e1e2);
+      for (int side = -1; side <= 1; side += 2) {
+        line(px - 41, py + side * 24, px + 41, py + side * 24, 1.5, ICE);
+        line(px + side * 41, py - 24, px + side * 41, py + 24, 1.5, ICE);
+      }
+      dot(px, py, 6, FOAM);
+      arrow(px - 13 * sin(a), py + 13 * cos(a), a + PI / 2, FOAM);
+      diamond(x - 73, y - 47, 7, GOLD);
+      diamond(x + 74, y + 53, 7, GOLD);
+      dot(x - 68, y + 14, 5, RED);
+      dot(x + 63, y - 43, 6, 0xffe6a6ff);
+      ring(x + 63, y - 43, 10, 2, 0xffe6a6ff);
+      box(x - 16, y + 56, 11, 11, FOAM);
     }
     x = cx + 119;
     String[] lesson = i == 0 && game.desktop ? DESKTOP : GUIDE[i];
     label(lesson[0], x, cy - 94, 27, ICE);
     for (int j = 1; j <= 4; j++) note(lesson[j], x, cy - 72 + j * 39, 17, j == 4 ? FOAM : ICE);
     button(cx - 220, cy + 149, 166, 54, i == 0 ? "返回" : "上一页", false);
-    button(cx + 216, cy + 149, 180, 54, i < 2 ? "下一页" : game.autoStart ? "进入浅湾" : "完成", true);
-    for (int j = 0; j < 3; j++) dot(cx + (j - 1) * 20, cy + 148, 5, i == j ? GOLD : EDGE);
+    button(
+        cx + 216,
+        cy + 149,
+        180,
+        54,
+        i + 1 < Game.LESSONS ? "下一页" : game.autoStart ? game.unlocked > 0 ? "选择海域" : "进入浅湾" : "完成",
+        true);
+    for (int j = 0; j < Game.LESSONS; j++)
+      dot(cx + (j - (Game.LESSONS - 1) * .5) * 20, cy + 148, 5, i == j ? GOLD : EDGE);
   }
 
   void pauseMenu() {
@@ -468,7 +498,9 @@ final class Renderer {
     double extent = hypot(cx, cy);
     if (abs(normal - z.travel) > extent + 210) return;
     s.push(px + z.nx * z.travel, py + z.ny * z.travel, atan2(z.ny, z.nx));
-    s.alpha(game.calm ? .62 : b.level == 2 ? .74 : .93);
+    // A crest can be born near the edge of a wide screen. Blend its first foam in.
+    double fadeIn = min(1, z.age / .55);
+    s.alpha(fadeIn * (game.calm ? .62 : b.level == 2 ? .74 : .93));
     int frame = (int) (z.age * 11) % 8;
     for (int k = (int) floor((tangent - extent) / 10); k * 10 < tangent + extent; k++) {
       double along = k * 10, shift = z.curve(along + 5);
@@ -481,13 +513,18 @@ final class Renderer {
       if (along > tangent + 736) along -= 1472;
       double f = (i * .361 + z.age * 1.7) % 1;
       double x = z.curve(along) + f * 32;
-      box(x, along + sin(i * 13) * 7, 2 + 3 * (1 - f), 3, ((int) (235 * (1 - f)) << 24) | 0xeeffff);
+      box(
+          x,
+          along + sin(i * 13) * 7,
+          2 + 3 * (1 - f),
+          3,
+          ((int) (fadeIn * 235 * (1 - f)) << 24) | 0xeeffff);
     }
     s.pop();
   }
 
   void depths(Battle b, double ox, double oy) {
-    double time = b.time * (game.calm ? .56 : 1);
+    double time = b.time * (game.calm ? .56 : .82);
     for (int i = 0; i < 3; i++) {
       double x =
           ((ox * .88 + time * (28 + i * 6) + i * 610 + 220) % (w + 280) + w + 280) % (w + 280)
@@ -513,39 +550,34 @@ final class Renderer {
     }
   }
 
-  // A local, fading line of channel markers gives a fixed camera readable edges.
+  // The visible perimeter follows chart coordinates, never the camera.
   void buoys(Battle b) {
-    for (int i = -6; i <= 6; i++) {
-      double x = i * 62;
-      buoy(b, x, NORTH - 37);
-      buoy(b, x, lowerLimit(x) + 38);
-    }
     for (int side = -1; side <= 1; side += 2) {
-      for (int i = 0; i < 3; i++) buoy(b, side * (WEST_EAST + 36), NORTH + 22 + i * 62);
+      int n = (int) round(b.player.y / 66);
+      for (int i = n - 5; i <= n + 5; i++)
+        if (abs(i * 66) <= SOUTH) buoy(b, side * (WEST_EAST + 38), i * 66);
+      n = (int) round(b.player.x / 66);
+      for (int i = n - 5; i <= n + 5; i++)
+        if (abs(i * 66) <= WEST_EAST + 18) buoy(b, i * 66, side * (SOUTH + 38));
     }
   }
 
   void buoy(Battle b, double x, double y) {
     double distance = hypot(b.player.x - x, b.player.y - y);
-    if (distance >= 154) return;
-    double intensity = .88 * Battle.clamp((154 - distance) / 82, 0, 1);
+    if (distance >= 308) return;
+    double intensity = .94 * Battle.clamp((308 - distance) / 150, 0, 1);
     s.alpha(intensity);
-    double wave = sin(b.time * 1.8 + x * .04 + y * .06);
-    icon(4, cx + x, cy + y + wave * 1.3, 22);
+    icon(4, ox + x, oy + y + sin(b.time * 1.8 + x * .04 + y * .06) * 1.65, 29);
     s.alpha(1);
-    box(cx + x - 7, cy + y + 11, 14, 1.5, ((int) (intensity * 94) << 24) | 0xbcfff9);
+    box(ox + x - 8, oy + y + 13, 16, 1.5, ((int) (intensity * 120) << 24) | 0xbcfff9);
   }
 
   void weather(Battle b) {
-    double time = b.time * (game.calm ? .56 : 1);
-    double rain =
-        b.level == 0
-            ? 0
-            : b.level == 1 ? max(0, sin(time * .34 - 1)) * .48 : .68 + .31 * sin(time * .56);
-    if (game.calm) rain *= .6;
+    double time = b.time * (game.calm ? .56 : .82);
+    double rain = b.rainfall() * (game.calm ? .60 : .91);
     if (rain > 0) {
       box(0, 0, w, h, ((int) (64 * rain) << 24) | 0x020b2a);
-      for (int i = 0; i < (game.calm ? 77 : 166); i++) {
+      for (int i = 0; i < (game.calm ? 77 : 139); i++) {
         double y = (i * 173.73 + i * i * 3.89 + time * (482 + i % 7 * 13)) % h;
         double x = (i * 375.3 + i * i * 7.23 + time * (175 + i % 7 * 5) + sin(time * .73) * 74) % w;
         line(
@@ -577,15 +609,31 @@ final class Renderer {
     }
   }
 
+  void washFoam(double x, double y, double phase, double size, boolean front) {
+    int k = max(0, min(15, (int) (16 * phase))) + (front ? 16 : 0);
+    s.image(
+        Surface.SURF,
+        k % 8 * 128,
+        k / 8 * 96,
+        128,
+        96,
+        x - 64 * size,
+        y - 52 * size,
+        128 * size,
+        96 * size);
+  }
+
   void vessel(Body b, double x, double y, double size, double time) {
-    double air = sin(PI * b.lift / .56);
-    double bob = 1.6 * sin(time * 3.4 + b.x * .01);
-    double z = air * (game.calm ? 7 : 17) + bob * (game.calm ? .35 : 1);
-    dot(x + 4, y + 8, 20 * size, 0x43102644);
-    if (b.lift > 0) {
-      if (b.lift < .33) impact(x, y + 9, 1 - b.lift / .33, true, 106);
-      ring(x, y + 5, 24 + (.56 - b.lift) * 52, 2, ((int) (air * 200) << 24) | 0xbcffff);
-    }
+    HullMotion motion = b.motion;
+    double weight = game.calm ? .59 : 1;
+    double bob = 1.75 * sin(time * 2.57 + b.x * .013) + .8 * sin(time * 3.53 + b.y * .011);
+    double z = weight * (motion.height + bob * (game.calm ? .36 : 1));
+    double lean = weight * (motion.bank + .018 * sin(2.25 * time + b.y * .032));
+    double swell = 1 - b.lift / HullMotion.SPRAY;
+    double scale = size * .765 * (.74 + motion.strength * .26);
+    double baseX = x + motion.driftX * .08, baseY = y + 3;
+    dot(x + 4, y + 7, size * 19, 0x45102644);
+    if (b.lift > 0) washFoam(baseX, baseY, swell, scale, false);
     if (b.muzzle > 0) {
       double fx = x + cos(b.shotAngle) * 31, fy = y + sin(b.shotAngle) * 31;
       s.alpha(b.muzzle / .21);
@@ -599,13 +647,14 @@ final class Renderer {
             2,
             ((int) (b.muzzle * 810) << 24) | 0xffb956);
     }
-    double kick = b.muzzle * 20;
-    ship(
-        b.kind,
-        x - kick * cos(b.shotAngle),
-        y - z - kick * sin(b.shotAngle),
-        b.angle,
-        size * (1 + air * (game.calm ? .015 : .06)));
+    double kick = b.muzzle * 19;
+    double heel = weight * motion.roll * 9;
+    double hullX = x - kick * cos(b.shotAngle) - heel * sin(b.angle);
+    double hullY = y - z - kick * sin(b.shotAngle) + heel * cos(b.angle) * .68;
+    s.push(hullX, hullY, lean);
+    ship(b.kind, 0, 0, b.angle, size);
+    s.pop();
+    if (b.lift > 0) washFoam(baseX, baseY, swell, scale, true);
     if (b.flash > 0) {
       dot(x, y - z, 16, 0x8affcf75);
       impact(x, y - z, Battle.clamp(1 - b.flash / .22, 0, 1), false, 47);
@@ -626,8 +675,8 @@ final class Renderer {
   void hitCaption(Body b) {
     double remaining = b.feedback - b.sinkAge;
     if (remaining > 0) {
-      double x = cx + b.x;
-      double y2 = min(h - 61, cy + b.y + 52 - (.72 - remaining) * 24);
+      double x = ox + b.x;
+      double y2 = min(h - 61, oy + b.y + 52 - (.72 - remaining) * 24);
       String caption = (b.volleyHits >= SHELLS ? "全中  " : "") + "−" + b.volleyDamage;
       label(caption, x + 2, y2 + 2, 17, INK);
       label(caption, x, y2, 17, b.volleyHits >= SHELLS ? GOLD : ICE);
@@ -651,7 +700,9 @@ final class Renderer {
   void sea(boolean active) {
     Battle b = game.battle;
     Body p = b.player;
-    double ox = cx, oy = cy, u = ox + p.x, v = oy + p.y;
+    ox = cx - b.camera.x;
+    oy = cy - b.camera.y;
+    double u = ox + p.x, v = oy + p.y;
     background(b.level, -ox, -oy);
     depths(b, ox, oy);
     b.lagoon.draw(this, ox, oy, b);
@@ -706,7 +757,10 @@ final class Renderer {
         label("落雷", x, y - 84, 18, ICE);
       }
       if (b.lightning > 0) {
-        if (!game.calm) box(0, 0, w, h, 0x1896ecff);
+        if (!game.calm) {
+          double f = b.lightning / .29;
+          box(0, 0, w, h, ((int) (32 * f * f) << 24) | 0x96ecff);
+        }
         for (int j = 0; j < 22; j++) {
           double x2 = x + sin(j * 222 + floor(b.time * 5)) * 21;
           line(x, y, x2, y - 32, 12, 0x8842baff);
@@ -741,7 +795,7 @@ final class Renderer {
       double size = e.kind == 2 ? 1.67 : 1.14;
       vessel(e, x, y, size, b.time);
       // Avoid snapping the health bar from one side of a moving ship to the other.
-      double a = 51 * size, yy = y - 43 * size;
+      double a = 51 * size, yy = y - 43 * size - max(0, e.motion.height) * (game.calm ? .59 : 1);
       int color = e.kind == 2 ? 0xffda9aff : RED;
       box(x - a / 2 - 2, yy - 2, a + 4, 10, INK);
       box(x - a / 2, yy, a * e.hp / e.maxHp, 6, color);
@@ -751,7 +805,9 @@ final class Renderer {
         box(x - a / 2, yy + 8, a * f, 2.5, GOLD);
       }
       if (e.kind == 2 || e.warning > 0) {
-        double side = x > w - 111 ? -1 : 1;
+        boolean nearBoost =
+            !game.desktop && abs(yy - (h - 72)) < 60 && abs(x + a / 2 + 27 - game.boostX()) < 72;
+        double side = x > w - 111 || nearBoost ? -1 : 1;
         double tx = x + side * (a / 2 + 27);
         panel(tx, yy + 3, 48, 23, INK, e.warning > 0 ? RED : color);
         label(e.warning > 0 ? "齐射" : "旗舰", tx, yy + 3, 14, ICE);
@@ -784,10 +840,11 @@ final class Renderer {
     for (Body e : b.enemies) hitCaption(e);
     for (Body e : b.wrecks) hitCaption(e);
     if (p.flash > 0 && !game.calm) {
-      s.shade(0, 0, w, h * .25, 0x98ff3e24, 0x00ff4826, true);
-      s.shade(0, h * .75, w, h * .25, 0x00ff4826, 0x98ff3e24, true);
+      s.shade(0, 0, w, h * .25, 0x4aff462c, 0x00ff4826, true);
+      s.shade(0, h * .75, w, h * .25, 0x00ff4826, 0x4aff462c, true);
     }
     if (active) {
+      navigation.draw(b);
       if (b.dive != null) NightView.hud(this, b);
       else hud(b);
     }
@@ -825,7 +882,7 @@ final class Renderer {
               : game.centerTime >= 0
                   ? "松手取消"
                   : b.aiming
-                      ? ready ? "精准 · 松手" : b.focus < MIN_DRAW ? "继续按住" : "松手发射"
+                      ? ready ? "稳瞄 · 松手" : b.focus < MIN_DRAW ? "继续按住" : "松手发射"
                       : game.trigger >= 0 ? "松手取消" : "拖动瞄准",
           x,
           y + 90,
@@ -837,7 +894,7 @@ final class Renderer {
           b.player.cd > 0
               ? "装填中"
               : b.aiming
-                  ? ready ? "精准  ·  松开发射" : "蓄瞄  " + (int) (100 * b.focus / FOCUS_TIME) + " %"
+                  ? ready ? "稳瞄  ·  松开发射" : "蓄瞄  " + (int) (100 * b.focus / FOCUS_TIME) + " %"
                   : "按住左键瞄准",
           w - 118,
           h - 48,
@@ -859,6 +916,7 @@ final class Renderer {
       hint = b.aiming ? "对准菱形  ·  变金再松手" : game.desktop ? "按住鼠标左键  ·  变金再松手" : "拖动右摇杆  ·  变金再松手";
     else if (b.time < 4) hint = b.mission.hint;
     else if (b.level == 1 && b.boats.isEmpty()) hint = "驶入灯塔周围的绿色港区";
+    else if (b.player.hp <= 35 && !b.kits.isEmpty() && !b.aiming) hint = "寻找海图上的绿色十字修船";
     if (hint != null) tip(hint);
   }
 
@@ -889,7 +947,7 @@ final class Renderer {
   }
 
   void rescue(Battle b) {
-    double x = cx + b.harbor.x, y = cy + b.harbor.y;
+    double x = ox + b.harbor.x, y = oy + b.harbor.y;
     boolean home = b.dive != null ? b.dive.complete() : b.boats.isEmpty();
     dot(x, y, 53, home ? 0x3525ffc0 : 0x210a1832);
     ring(x, y, 53, 2, home ? FOAM : 0x8297b5ba);
@@ -899,10 +957,10 @@ final class Renderer {
     s.alpha(1);
     Body lead = b.player;
     for (Body raft : b.towed) {
-      double u = cx + raft.x, v = cy + raft.y;
+      double u = ox + raft.x, v = oy + raft.y;
       if (raft.range(lead) > 24) {
-        line(cx + lead.x, cy + lead.y, u, v, 2.6, 0x8a082940);
-        line(cx + lead.x, cy + lead.y, u, v, 1.1, 0xe7ffc565);
+        line(ox + lead.x, oy + lead.y, u, v, 2.6, 0x8a082940);
+        line(ox + lead.x, oy + lead.y, u, v, 1.1, 0xe7ffc565);
       }
       double side = sin(raft.angle) * 8, front = cos(raft.angle) * 8;
       if (raft.speed > 8) {
@@ -919,7 +977,7 @@ final class Renderer {
       lead = raft;
     }
     for (Body raft : b.boats) {
-      double u = cx + raft.x, v = cy + raft.y;
+      double u = ox + raft.x, v = oy + raft.y;
       dot(u, v, 47, 0x22ffc044);
       ring(u, v, 47, 1.7, GOLD);
       s.image(9, 96, 0, 48, 48, u - 30, v - 39 + sin(b.time * 2) * 2, 60, 60);

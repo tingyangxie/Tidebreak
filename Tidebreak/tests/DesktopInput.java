@@ -38,8 +38,7 @@ public final class DesktopInput {
     return pixels;
   }
 
-  // Hold simulation time constant and move only the ship. With a fixed camera,
-  // distant water to the left of the screen must remain pixel-for-pixel identical.
+  // A render has no authority to advance the camera. Simulated travel does.
   static void stableCamera(Desktop panel) {
     Game g = panel.game;
     for (int[] bounds : new int[][] {{864, 648}, {960, 540}, {1170, 540}}) {
@@ -60,13 +59,27 @@ public final class DesktopInput {
           for (int x = w / 2 - 28; x < w / 2 + 28; x++)
             if (first.getRGB(x, y) != second.getRGB(x, y)) changed++;
         if (changed < 275) throw new AssertionError("Unresponsive ship " + level);
+        for (int i = 0; i < 210; i++) g.battle.camera.step(g.battle.player);
+        BufferedImage panned = draw(panel, w, h);
+        int shifted = 0;
+        for (int y = 80; y < 190; y += 3)
+          for (int x = 12; x < 130; x += 3)
+            if (second.getRGB(x, y) != panned.getRGB(x, y)) shifted++;
+        if (shifted < 700 || Math.abs(g.battle.camera.x - 71) > .01)
+          throw new AssertionError("No tracking " + level);
+        double anchor = g.battle.camera.x;
+        g.battle.aim(.2);
+        g.battle.player.motion.height = 22;
+        draw(panel, w, h);
+        if (g.battle.camera.x != anchor)
+          throw new AssertionError("Aiming or heave moved the horizon");
         g.pause();
         draw(panel, w, h);
         g.guide(false);
         draw(panel, w, h);
       }
     }
-    System.out.println("Four scenes verified at 4:3, 16:9 and 19.5:9 with a fixed camera.");
+    System.out.println("Four scenes verified at 4:3, 16:9 and 19.5:9 with damped camera tracking.");
   }
 
   static void run() throws Exception {

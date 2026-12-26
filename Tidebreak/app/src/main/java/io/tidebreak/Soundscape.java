@@ -1,0 +1,290 @@
+package io.tidebreak;
+
+import static io.tidebreak.Battle.*;
+import static java.lang.Math.*;
+
+import java.io.*;
+import java.util.Arrays;
+import java.util.Random;
+
+/**
+ * One platform-independent stereo mixer for the phone, the desktop and offline tests. The sample
+ * bank contains edited recordings. Its random stream never affects gameplay.
+ */
+final class Soundscape implements Battle.Audio {
+  interface Assets {
+    InputStream open(String path) throws IOException;
+  }
+
+  interface Device {
+    void open() throws Exception;
+
+    void write(short[] stereo) throws IOException;
+
+    void close();
+  }
+
+  static final int RATE = 48000, BLOCK = 480;
+  static final int[] COUNTS = {4, 4, 3, 3, 2, 2, 2, 3, 4, 3, 6, 2, 2, 4, 3, 2, 3, 2, 1, 1, 1, 1};
+  // Play levels are independent of peak sample normalization. No loudness setting touches OS
+  // volume.
+  private static final float[] LEVELS = {
+    .62f, .36f, .46f, .28f, .25f, .37f, .33f, .16f, .38f, .22f, .73f, .28f, .40f, .255f, .097f,
+    .065f, .43f, .31f
+  };
+  private static final double[] INTERVAL = {
+    .13, .11, .22, .5, .3, .5, .5, .065, .5, .36, .45, .32, 1, .36, 2.7, 15, .32, .35
+  };
+  private final short[][][] tracks = new short[COUNTS.length][][];
+  private final Voice[] voices = new Voice[14];
+  private final Voice[] beds = new Voice[8];
+  private final float[] levels = new float[beds.length];
+  private final int[] lastChoice = new int[FX_COUNT];
+  private final long[] next = new long[FX_COUNT];
+  private final Random variation;
+  private final float[] left = new float[BLOCK], right = new float[BLOCK];
+  private long clock;
+  private float master = 0, duck = 1;
+  private int recess;
+  private boolean enabled = true;
+  private double oldTime, woodTime = 2.3, birdTime = 5.2;
+  private Game.Page page;
+  private volatile boolean active = true, running = true;
+  volatile Thread thread;
+  volatile Exception failure;
+  volatile Device device;
+  Battle.Audio touch;
+
+  Soundscape(Assets source, long seed) throws IOException {
+    variation = new Random(seed);
+    Arrays.fill(lastChoice, -1);
+    for (int id = 0; id < COUNTS.length; id++) {
+      tracks[id] = new short[COUNTS[id]][];
+      for (int k = 0; k < tracks[id].length; k++) {
+        String name = "fx" + id + (k == 0 ? "" : String.valueOf((char) ('a' + k))) + ".wav";
+        try (InputStream stream = source.open(name)) {
+          if (stream == null) throw new FileNotFoundException(name);
+          tracks[id][k] = decode(stream);
+        }
+      }
+    }
+    for (int i = 0; i < voices.length; i++) voices[i] = new Voice();
+    for (int i = 0; i < beds.length; i++) {
+      int sourceId = FX_COUNT + i / 2;
+      boolean leftSide = i % 2 == 0;
+      Voice v = beds[i] = new Voice();
+      v.set(tracks[sourceId][0], 1, leftSide ? -.84f : .84f, 1, leftSide ? 1 : 1.014f);
+      v.loop = true;
+      v.position = variation.nextInt(v.samples.length - 1);
+    }
+  }
+
+  // All edits are canonical, mono signed PCM16 WAV at 24 kHz (see art/effects.py).
+  private static short[] decode(InputStream in) throws IOException {
+    DataInputStream d = new DataInputStream(in);
+    byte[] header = new byte[44];
+    d.readFully(header);
+    if (header[0] != 'R'
+        || header[20] != 1
+        || header[22] != 1
+        || header[34] != 16
+        || header[36] != 'd'
+        || (header[24] & 255) + ((header[25] & 255) << 8) != RATE / 2)
+      throw new IOException("Invalid mono PCM header");
+    int n = 0;
+    for (int i = 43; i >= 40; i--) n = n * 256 + (header[i] & 255);
+    if (n < 8 || n > 2_000_000) throw new IOException("Invalid sample size");
+    byte[] raw = new byte[n];
+    d.readFully(raw);
+    short[] samples = new short[n / 2];
+    for (int i = 0; i < samples.length; i++)
+      samples[i] = (short) ((raw[2 * i] & 255) | (raw[2 * i + 1] << 8));
+    return samples;
+  }
+
+  private static final class Voice {
+    short[] samples;
+    double position;
+    float increment, l, r, filter, last;
+    boolean loop;
+
+    void set(short[] wave, float gain, float pan, float clarity, float speed) {
+      samples = wave;
+      position = 0;
+      last = 0;
+      increment = .5f * speed;
+      filter = clarity;
+      l = gain * (float) sqrt(1 - max(0, pan));
+      r = gain * (float) sqrt(1 + min(0, pan));
+    }
+
+    void add(float[] left, float[] right, float gain) {
+      if (samples == null || gain < .00001f) return;
+      for (int frame = 0; frame < BLOCK; frame++) {
+        int j = (int) position;
+        float value = samples[j] + (float) (position - j) * (samples[j + 1] - samples[j]);
+        last += (value - last) * filter;
+        left[frame] += last * l * gain;
+        right[frame] += last * r * gain;
+        position += increment;
+        if (position >= samples.length - 1) {
+          if (!loop) {
+            samples = null;
+            break;
+          }
+          position -= samples.length - 1;
+        }
+      }
+    }
+  }
+
+  public void play(int id) {
+    at(id, 0, 0);
+  }
+
+  public synchronized void at(int id, double dx, double dy) {
+    if (!enabled || !active || clock < next[id]) return;
+    double distance = hypot(dx, dy);
+    if (distance > 790 || (id == SPLASH && distance > 565)) return;
+    int choice = 0, count = COUNTS[id];
+    if (count > 1) {
+      choice = variation.nextInt(count - (lastChoice[id] >= 0 ? 1 : 0));
+      if (choice >= lastChoice[id] && lastChoice[id] >= 0) choice++;
+    }
+    Voice v = null;
+    double oldest = -1;
+    for (Voice candidate : voices) {
+      if (candidate.samples == null) {
+        v = candidate;
+        break;
+      }
+      double f = candidate.position / candidate.samples.length;
+      if (f > oldest) {
+        oldest = f;
+        v = candidate;
+      }
+    }
+    if (v == null) return;
+    next[id] = clock + round(RATE * INTERVAL[id]);
+    lastChoice[id] = choice;
+    double pan = Battle.clamp(dx / 342, -.85, .85);
+    double gain =
+        LEVELS[id] * (.89 + variation.nextDouble() * .17) / (1 + pow(distance / 438, 1.65));
+    double pitch = .944 + .104 * variation.nextDouble();
+    double clarity = 1 / (1 + distance / 208);
+    v.set(tracks[id][choice], (float) gain, (float) pan, (float) clarity, (float) pitch);
+    if (id == BROADSIDE || id == SINK || id == THUNDER) recess = 26;
+    if (touch != null && (id == READY || id == BREAKER)) touch.play(id);
+  }
+
+  public synchronized void scene(Game g) {
+    boolean inGame = g.page == Game.Page.PLAY && g.battle != null;
+    if (enabled != g.sound || g.page != page && g.page == Game.Page.PAUSED) {
+      for (Voice v : voices) v.samples = null;
+      Arrays.fill(next, 0);
+    }
+    enabled = g.sound;
+    page = g.page;
+    Battle b = g.battle;
+    boolean night = inGame && b.dive != null;
+    double speed = inGame ? min(1, b.player.travelSpeed() / 105) : 0;
+    double rain = inGame ? b.rainfall() : 0;
+    double f = inGame ? 1 : g.page == Game.Page.HOME ? .53 : g.page == Game.Page.PAUSED ? 0 : .23;
+    levels[0] = levels[1] = (float) (f * (night ? .104 : .133));
+    // Waves raise the wash on the approaching side, even before crossing the keel.
+    if (inGame && b.swell.active()) {
+      double d = b.swell.distance(b.player.x, b.player.y);
+      double side = Battle.clamp(-b.swell.nx * d / 120, -1, 1);
+      double surf = .114 * exp(-d * d / 36400.);
+      levels[0] += surf * (1 - .64 * side);
+      levels[1] += surf * (1 + .64 * side);
+    }
+    levels[2] = levels[3] = (float) (speed * (night ? .079 : .103));
+    levels[4] = levels[5] = (float) (f * (night ? .019 : .035 + .032 * rain));
+    levels[6] = levels[7] = (float) (rain * .13);
+    if (!inGame || !enabled) return;
+    if (oldTime > b.time) {
+      woodTime = 1.65;
+      birdTime = 5.2;
+    }
+    oldTime = b.time;
+    if (b.time > woodTime && (abs(b.turnRate) > 1.8 || b.player.lift > .3 || speed > .78)) {
+      at(STRAIN, 0, 0);
+      woodTime = b.time + 3.7 + variation.nextDouble() * 4.6;
+    }
+    if (b.time > birdTime && b.level < 2) {
+      at(GULL, variation.nextBoolean() ? -178 : 178, 50);
+      birdTime = b.time + 21 + variation.nextDouble() * 12;
+    }
+  }
+
+  // Soft knee leaves ordinary transients unaltered when the mix is below -3 dBFS.
+  private static short peak(float value) {
+    float a = abs(value);
+    if (a > 22500) a = 22500 + (a - 22500) / (1 + (a - 22500) / 8950);
+    return (short) copySign(a, value);
+  }
+
+  private final float[] smooth = new float[beds.length];
+
+  synchronized void render(short[] out) {
+    Arrays.fill(left, 0);
+    Arrays.fill(right, 0);
+    boolean audible = enabled && active;
+    if (recess > 0) recess--;
+    duck += ((recess > 0 ? .52f : 1f) - duck) * (recess > 0 ? .31f : .04f);
+    for (int i = 0; i < beds.length; i++) {
+      smooth[i] += (levels[i] - smooth[i]) * (i / 2 == 1 ? .061f : .027f);
+      beds[i].add(left, right, smooth[i] * duck);
+    }
+    for (Voice v : voices) v.add(left, right, 1);
+    for (int i = 0; i < BLOCK; i++) {
+      master += ((audible ? 1 : 0) - master) * .006f;
+      out[i * 2] = peak(left[i] * master);
+      out[i * 2 + 1] = peak(right[i] * master);
+    }
+    clock += BLOCK;
+  }
+
+  void start(Device line) {
+    device = line;
+    thread =
+        new Thread(
+            () -> {
+              short[] out = new short[BLOCK * 2];
+              try {
+                line.open();
+                while (running) {
+                  synchronized (this) {
+                    while (!active && running) wait();
+                  }
+                  if (!running) break;
+                  render(out);
+                  device.write(out);
+                }
+              } catch (Exception e) {
+                if (running) failure = e;
+              } finally {
+                line.close();
+              }
+            },
+            "Tidebreak audio");
+    thread.setDaemon(true);
+    thread.start();
+  }
+
+  synchronized void foreground(boolean value) {
+    active = value;
+    if (!value) {
+      for (Voice v : voices) v.samples = null;
+      master = 0;
+      Arrays.fill(smooth, 0);
+    }
+    notifyAll();
+  }
+
+  synchronized void close() {
+    running = false;
+    notifyAll();
+  }
+}

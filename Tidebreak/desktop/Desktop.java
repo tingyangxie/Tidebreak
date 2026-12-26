@@ -14,7 +14,7 @@ import javax.swing.*;
 
 public final class Desktop extends JPanel implements Surface {
   final BufferedImage[] art = new BufferedImage[IMAGES.length];
-  final Clip[] clips = new Clip[Battle.FX_COUNT];
+  final Soundscape mixer;
   final Game game;
   final Renderer renderer;
   final boolean[] pressed = new boolean[512];
@@ -26,31 +26,38 @@ public final class Desktop extends JPanel implements Surface {
     return (int) round(v);
   }
 
+  static final class Speaker implements Soundscape.Device {
+    SourceDataLine line;
+    final byte[] bytes = new byte[Soundscape.BLOCK * 4];
+
+    public void open() throws LineUnavailableException {
+      AudioFormat format = new AudioFormat(Soundscape.RATE, 16, 2, true, false);
+      line = AudioSystem.getSourceDataLine(format);
+      line.open(format, Soundscape.BLOCK * 4 * 5);
+      line.start();
+    }
+
+    public void write(short[] s) {
+      for (int i = 0; i < s.length; i++) {
+        bytes[2 * i] = (byte) s[i];
+        bytes[2 * i + 1] = (byte) (s[i] >> 8);
+      }
+      line.write(bytes, 0, bytes.length);
+    }
+
+    public void close() {
+      if (line != null) line.close();
+    }
+  }
+
   Desktop() throws Exception {
     String[] names = IMAGES;
     for (int i = 0; i < art.length; i++)
       art[i] = ImageIO.read(getClass().getResource("/" + names[i] + ".png"));
-    for (int i = 0; i < clips.length; i++) {
-      try (AudioInputStream in =
-          AudioSystem.getAudioInputStream(getClass().getResource("/fx" + i + ".wav"))) {
-        Clip c = AudioSystem.getClip();
-        c.open(in);
-        clips[i] = c;
-      } catch (Exception ignored) {
-        break;
-      }
-    }
-    game =
-        new Game(
-            new Save(),
-            i -> {
-              Clip c = clips[i];
-              if (c != null) {
-                c.stop();
-                c.setFramePosition(0);
-                c.start();
-              }
-            });
+    mixer = new Soundscape(name -> getClass().getResourceAsStream("/" + name), System.nanoTime());
+    game = new Game(new Save(), mixer);
+    mixer.scene(game);
+    if (!GraphicsEnvironment.isHeadless()) mixer.start(new Speaker());
     game.desktop = true;
     renderer = new Renderer(game);
     MouseAdapter mouse =
@@ -93,7 +100,12 @@ public final class Desktop extends JPanel implements Surface {
         });
     addFocusListener(
         new FocusAdapter() {
+          public void focusGained(FocusEvent e) {
+            mixer.foreground(true);
+          }
+
           public void focusLost(FocusEvent e) {
+            mixer.foreground(false);
             java.util.Arrays.fill(pressed, false);
             game.pause();
           }
@@ -105,11 +117,12 @@ public final class Desktop extends JPanel implements Surface {
 
   static final class Save implements Game.Store {
     final Properties data = new Properties();
-    final File save = new File("captain-v3.properties");
+    final File save = new File("captain-v4.properties");
 
     Save() {
-      if (save.isFile())
-        try (InputStream in = new FileInputStream(save)) {
+      File prior = save.isFile() ? save : new File("captain-v3.properties");
+      if (prior.isFile())
+        try (InputStream in = new FileInputStream(prior)) {
           data.load(in);
         } catch (IOException ignored) {
         }

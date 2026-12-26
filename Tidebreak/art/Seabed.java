@@ -9,7 +9,7 @@ import javax.imageio.ImageIO;
 
 /**
  * Original tileable bathymetry and pixel art. Run from Tidebreak with java art/Seabed.java. To
- * change the geometry, see the shoal layout in chart(). All primitives wrap at the map edge.
+ * change the geometry, see chart() and offshore(). All primitives wrap at the map edge.
  */
 public final class Seabed {
   static final int N = 1024, MASK = N - 1;
@@ -26,7 +26,7 @@ public final class Seabed {
   final float[] depths = new float[N * N];
   final int stage;
   final int[] palette;
-  final Random rng;
+  private Random rng;
   final float[] gradient = new float[256 * 256];
 
   Seabed(int stage) {
@@ -841,6 +841,695 @@ public final class Seabed {
     }
   }
 
+  // Outer shoals are charted in signed tile coordinates. The central lanes stay open.
+  void shape(int x, int y, int color, int... points) {
+    for (int i = 0; i < points.length; i += 2) {
+      points[i] += x;
+      points[i + 1] += y;
+    }
+    polygon(color, points);
+  }
+
+  // Ripples and bits of gravel follow the local slope of a sandbank.
+  void shoal(int x, int y, int w, int h) {
+    halo(x, y, w * 2, h * 2, palette[7], .31);
+    for (int j = 0; j < w * 2; j++) {
+      double a = TAU * rng.nextDouble(), r = sqrt(rng.nextDouble());
+      int u = x + (int) round(w * r * cos(a)), v = y + (int) round(h * r * sin(a));
+      int n = between(1, 7);
+      for (int i = 0; i < n; i++) {
+        int b = v + (int) round(2 * sin((i + u) * .1) - .17 * i);
+        tint(u + i, b, palette[1], .14);
+        tint(u + i, b - 1, palette[8], .33);
+      }
+    }
+  }
+
+  // A chambered shell weathering out of the bank. Logarithmic whorls carry radial ribs.
+  void ammonite(int x, int y) {
+    shoal(x, y, 103, 48);
+    int dark = 0x345464, rim = 0xf4d8a1;
+    halo(x + 8, y + 9, 74, 53, 0x034c70, .75);
+    ellipse(x + 2, y + 5, 33, 29, dark, .56);
+    for (int j = -43; j <= 42; j++)
+      for (int i = -46; i <= 55; i++) {
+        double u = i - j * .18, v = j * 1.2;
+        double angle = atan2(v, u);
+        if (angle > 0) angle -= TAU;
+        double r = hypot(u, v);
+        double outer = 54 * exp(.158 * angle);
+        if (r > outer) continue;
+        double z = log(max(.3, r) / outer) / (.158 * TAU);
+        double depth = fract(z), curvature = sin(depth * PI);
+        double rib = fract(5.5 * (angle + floor(z) * TAU - .27 * curvature));
+        double relief = .45 * curvature + .24 * sin(PI * rib) + .11 - .13 * sin(angle);
+        if (rib < .10) relief -= .23;
+        if (depth > .95) relief += .34;
+        if (r < 2.8) relief = .07;
+        int c = mix(dark, 0xc98e69, relief * 1.8);
+        dot(x + i, y + j, mix(c, rim, (relief - .42) * 2.1));
+      }
+    for (int a = 20; a < 54; a++) {
+      int d = (int) round(8 * sqrt(max(0, 1 - square((a - 37) / 17.))));
+      line(x + a, y - 1, x + a, y + d, 0x956756);
+      if (d > 3) line(x + a, y, x + a, y + d - 3, dark);
+      dot(x + a, y + d, rim);
+    }
+    mound(x - 32, y + 19, 18);
+    fan(x + 37, y + 15, 1, 0xf67a66);
+    wisps(x + 13, y + 21, 18);
+  }
+
+  void clam(int x, int y, int r) {
+    int edge = 0xf9cb9d, base = 0x734865;
+    halo(x + 6, y + 7, 2 * r, r, 0x013c63, .84);
+    for (int a = -r; a <= r; a++) {
+      double t = asin(a / (r + .1));
+      int h = (int) round(r * (.84 + .07 * cos(t * 17)) * cos(t));
+      for (int b = 0; b < h; b++) {
+        double arc = atan2(a, b + r * .18);
+        double ridge = .5 + .5 * cos(arc * 21);
+        double k = b / (double) r + .40 * ridge;
+        int c = mix(base, 0xc36b81, k);
+        dot(x + a, y - b, b >= h - 2 ? edge : mix(c, edge, k - .37));
+      }
+    }
+    ellipse(x, y, r, r / 3, edge, 1);
+    ellipse(x, y, r - 2, r / 3 - 1, 0x5e405e, 1);
+    int p = r / 4;
+    ellipse(x, y - p, p, p, 0x67b7bf, 1);
+    ellipse(x - 1, y - p - 1, p - 1, p - 1, 0xc4e2d4, 1);
+    ellipse(x - p / 3, y - p - p / 3, p / 3, p / 3, 0xfff3d0, 1);
+    for (int a = -r; a <= r; a++) {
+      double t = asin(a / (r + .1));
+      int h = (int) round(r * cos(t) * .35);
+      int c = mix(base, 0xdb8983, .55 + .35 * cos(t * 19));
+      line(x + a, y + h, x + a, y + h * 2, c);
+      dot(x + a, y + h, edge);
+    }
+  }
+
+  void blueHole(int x, int y, int r) {
+    // An irregular lip over a dark cenote, with plate corals rooted on the ledges.
+    for (int j = -r; j <= r; j++)
+      for (int i = -2 * r; i <= 2 * r; i++) {
+        double u = x + i, v = y + j;
+        double d = hypot(i, 1.65 * j) / r + .18 * noise(u, v, 23) + .09 * noise(u, v, 56);
+        if (d > 1.44) continue;
+        double k = .86 * mask((1.44 - d) * 2.5);
+        int c =
+            d < .57
+                ? 0x083766
+                : d < .67 ? 0x07567a : d < .74 ? 0x147c91 : d < .82 ? 0x65bba0 : 0x9bd3a5;
+        tint(x + i, y + j, c, k);
+      }
+    for (int a = -13; a < 13; a++) {
+      double t = a * PI / 13;
+      if (cos(3 * t) > .8) continue;
+      int u = x + (int) round(cos(t) * r * .91), v = y + (int) round(sin(t) * r * .55);
+      stone(u, v, between(5, 12));
+      if (a % 5 == 0) fan(u, v, 1, 0xfb8866);
+      if (a % 3 == 1) shelf(u, v, 7, 0xe79694);
+      if (a % 4 == 0) kelp(u, v, between(11, 26));
+    }
+  }
+
+  void sponge(int x, int y) {
+    for (int k = -2; k <= 2; k++) {
+      int u = x + k * 5, h = between(6, 17), r = between(2, 4);
+      for (int d = 0; d < h; d++) {
+        int v = u + k * d / 5;
+        rect(v - r, y - d, 2 * r + 1, 1, 0xbc7254);
+        rect(v - r + 1, y - d, r, 1, 0xe3a85c);
+        dot(v + r, y - d, 0x714461);
+        if (d % 4 == 1) dot(v - r + 1, y - d, 0xffcf72);
+      }
+      int v = u + k * (h - 1) / 5;
+      ellipse(v, y - h, r, 2, 0xffd285, 1);
+      ellipse(v, y - h, r - 1, 1, 0x733d4a, 1);
+    }
+  }
+
+  void coralGardens() {
+    ammonite(-12, -391);
+    shells(78, -360);
+    blueHole(373, -76, 62);
+    blueHole(214, 312, 71);
+    shoal(-258, 235, 96, 42);
+    mound(-282, 252, 29);
+    clam(-244, 235, 29);
+    clam(-195, 248, 16);
+    wisps(-207, 258, 24);
+    shells(-266, 201);
+    fan(-271, 251, 2, 0xea6f78);
+    for (int[] a :
+        new int[][] {
+          {-395, 22},
+          {-327, -205},
+          {138, -295},
+          {350, 167},
+          {-141, 366},
+          {-395, 420},
+          {298, -279},
+          {-27, 471}
+        }) {
+      int x = a[0], y = a[1];
+      shoal(x, y, 70, 35);
+      double slope = rng.nextDouble() - .5;
+      int count = between(4, 7);
+      for (int k = 0; k < count; k++) {
+        int dx = k * 16 - 42 + between(-5, 6);
+        int u = x + dx, v = y + between(-13, 13) + (int) round(slope * dx);
+        wisps(u, v, between(9, 16));
+        if (k % 2 == 0) kelp(u, v, between(18, 29));
+        if (k % 3 == 1) shelf(u, v + 3, 9, 0xee856d);
+        if (k == 2 && (x < 0 || y > 0)) sponge(u, v + 6);
+      }
+      shells(x + 24, y + 28);
+    }
+    for (int[] a :
+        new int[][] {
+          {-127, -226},
+          {72, -210},
+          {-422, 129},
+          {424, 34},
+          {28, 371},
+          {315, 434},
+          {-45, 222},
+          {275, -370}
+        }) {
+      mound(a[0], a[1], between(16, 33));
+      if (a[0] == -422 || a[0] == 275) clam(a[0] + 31, a[1] + 10, 13);
+      else if (rng.nextBoolean()) sponge(a[0] - 19, a[1] + 9);
+      else fan(a[0] + 12, a[1] + 8, 2, 0xf3997a);
+    }
+  }
+
+  // The remains of the convoy. Timber darkens at the lower edge of each plank.
+  static final int TAR = 0x241f39, TEAK = 0x895545, TRIM = 0xe3ae6b;
+
+  void timber(int x, int y, int u, int v, int w) {
+    for (int i = w; i >= 0; i--) line(x, y + i, u, v + i, i == w ? TAR : i == 0 ? TRIM : TEAK);
+  }
+
+  void cargo(int x, int y, boolean crate) {
+    ellipse(x + 4, y + 2, 13, 4, TAR, .48);
+    if (crate) {
+      rect(x - 8, y - 14, 16, 14, TAR);
+      for (int i = -7; i < 7; i += 3) rect(x + i, y - 13, 2, 12, TEAK);
+      shape(x, y, 0xb6875b, -8, -14, -4, -18, 12, -18, 8, -14);
+      shape(x, y, 0x553744, 8, -14, 12, -18, 12, -4, 8, 0);
+      for (int sign : new int[] {-1, 1}) line(x + 7 * sign, y - 13, x - 7 * sign, y - 2, TRIM);
+      rect(x - 8, y - 14, 16, 1, TRIM);
+    } else {
+      for (int j = 0; j < 14; j++) {
+        int r = j < 3 || j > 10 ? 6 : 7;
+        ellipse(x, y - j, r, 3, j == 2 || j == 10 ? 0x29344b : TEAK, 1);
+        dot(x - r + 1, y - j, TRIM);
+      }
+      ellipse(x, y - 13, 6, 3, TRIM, 1);
+      ellipse(x, y - 13, 5, 2, 0x9c6848, 1);
+      dot(x - 1, y - 13, TAR);
+    }
+    // The lower edges of the freight are already covered in silt.
+    for (int j = -11; j <= 11; j++) {
+      int h = (int) round(3 + 3 * cos(j * .3 + sin(y)));
+      for (int i = 0; i < h; i++) tint(x + j, y - i, palette[3], .56 - .07 * i);
+      if (j % 3 == 0) tint(x + j, y - h, palette[6], .64);
+    }
+  }
+
+  void quay(int x, int y, int length) {
+    int step = 6;
+    halo(x + length * 3, y + length + 6, 4 * length + 24, 36, TAR, .66);
+    for (int k : new int[] {-1, 1})
+      timber(x + k * 11, y - k * 9, x + length * step + k * 11, y + length * 2 - k * 9, 4);
+    for (int i = 0; i < length; i++) {
+      int u = x + i * step, v = y + i * 2;
+      if (i % 8 != 6 && i != length - 2) {
+        int h = i % 7 == 0 ? between(1, 9) : 11;
+        for (int b = 8; b >= 0; b--)
+          line(
+              u - h + b,
+              v + h,
+              u + 11 + b,
+              v - 12,
+              b == 0 ? TRIM : b == 8 ? TAR : mix(TEAK, TRIM, .19));
+      }
+      if (i % 5 == 0) {
+        for (int side : new int[] {-1, 1}) {
+          int a = u + side * 13, b = v - side * 11;
+          int r = between(6, 13);
+          for (int d = 0; d < r; d++)
+            ellipse(a, b - d, 4, 2, d == r - 1 ? TRIM : d == r - 4 ? TAR : 0x623f46, 1);
+          ellipse(a, b - r + 1, 2, 1, TEAK, 1);
+        }
+      }
+    }
+    for (int k = 0; k < 6; k++) {
+      int i = between(-1, length);
+      int u = x + i * step + between(-8, 7), v = y + i * 2 + between(16, 43);
+      if (k % 3 == 2) kelp(u, v, 15);
+      else cargo(u, v, k % 2 == 0);
+    }
+    fan(x + 9, y + 19, 1, 0xd0a184);
+  }
+
+  void stern(int x, int y) {
+    // Five gallery windows, an ornate taffrail and the snapped mizzen.
+    shoal(x, y, 103, 49);
+    halo(x + 5, y + 8, 99, 43, TAR, .74);
+    int[] silt = pixels.clone();
+    timber(x - 54, y - 9, x + 62, y - 47, 4);
+    timber(x + 16, y - 22, x + 45, y - 88, 7);
+    line(x - 43, y - 31, x + 45, y - 88, 0x3e2d41);
+    line(x + 81, y - 17, x + 45, y - 88, 0x755351);
+    timber(x + 14, y - 75, x + 69, y - 62, 2);
+    shape(x, y, TAR, -47, -52, 46, -52, 27, 0, -29, 0);
+    for (int i = 0; i < 12; i++) {
+      int a = 28 + 3 * i / 2, b = y - 4 * i;
+      int c = i % 3 == 0 ? 0x613745 : TEAK;
+      rect(x - a, b, 2 * a, 3, c);
+      if (i % 4 == 0) rect(x - a, b, 2 * a, 1, TRIM);
+    }
+    for (int i = -2; i <= 2; i++) {
+      int a = x + i * 15, b = y - 41 + abs(i) * 2;
+      rect(a - 6, b - 2, 13, 15, TRIM);
+      rect(a - 5, b - 1, 11, 13, TAR);
+      if (i != 1) {
+        rect(a, b, 1, 12, 0x8e714e);
+        rect(a - 5, b + 5, 11, 1, 0x996f5e);
+      }
+      rect(a - 8, b + 14, 16, 2, 0xd09355);
+      rect(a - 6, b + 16, 1, 5, TAR);
+      rect(a - 5, b + 16, 1, 5, TRIM);
+    }
+    for (int sign : new int[] {-1, 1}) {
+      for (int k = 0; k < 5; k++) {
+        timber(x, y - 56 + k * 3, x + 50 * sign, y - 48 + k * 3, 2);
+        line(x + sign * (46 - k), y - 45, x + sign * (29 - k), y, k == 1 ? TRIM : 0x4d343f);
+      }
+      for (int i = 0; i < 5; i++) {
+        int u = x + sign * (24 - i * 5), v = y - 54 - i * 2;
+        ellipse(u, v, 6, 4, TEAK, 1);
+        ellipse(u, v - 1, 5, 4, 0xda9663, 1);
+        ellipse(u, v, 3, 2, TAR, 1);
+      }
+    }
+    ellipse(x, y - 62, 10, 9, TAR, 1);
+    ellipse(x, y - 62, 9, 8, TRIM, 1);
+    ellipse(x, y - 62, 7, 6, 0x943f43, 1);
+    shape(x, y, TRIM, -4, -61, 0, -67, 4, -61, 0, -57);
+    for (int i = 0; i < 3; i++) timber(x + 2, y - 18 + i * 3, x + 51, y + 2 + i * 2, 2);
+    // The stern lists to starboard. Shift painted pixels in place, leaving the bank untouched.
+    for (int a = -61; a <= 84; a++) {
+      int c = (int) round(.16 * a);
+      if (c == 0) continue;
+      for (int b = 0; b < 108; b++) {
+        int v = y + (c > 0 ? 10 - b : b - 97), src = index(x + a, v);
+        if (pixels[src] == silt[src]) continue;
+        dot(x + a, v + c, pixels[src]);
+        pixels[src] = silt[src];
+      }
+    }
+    mound(x - 33, y + 1, 21);
+    kelp(x + 21, y, 16);
+    cargo(x + 52, y + 13, true);
+    anchor(x - 8, y + 12);
+  }
+
+  void fallenSail(int x, int y) {
+    halo(x, y, 96, 68, TAR, .74);
+    for (int i = 0; i < 72; i++) {
+      int a = x - 38 + i, b = y - 34 + i / 4;
+      int h = 47 - i / 5 - (i % 22 < 3 ? between(8, 19) : between(0, 5));
+      if (i == 21 || i == 45) continue;
+      int c = mix(i / 11 % 2 == 0 ? 0xb34845 : 0xefbb8a, TAR, .2 + .23 * sin(i * .32));
+      line(a, b, a - 21, b + h, c);
+      line(a, b + 1, a - 21, b + h + 1, c);
+    }
+    timber(x - 25, y + 37, x + 18, y - 61, 7);
+    timber(x - 53, y - 39, x + 53, y - 12, 4);
+    line(x + 16, y - 59, x - 65, y + 8, 0xa2715f);
+    line(x + 16, y - 59, x + 42, y + 27, 0xb07e68);
+    timber(x - 55, y + 14, x + 16, y + 26, 2);
+    cargo(x + 33, y + 30, false);
+    wisps(x - 32, y + 30, 21);
+  }
+
+  void lostConvoy() {
+    stern(390, 23);
+    fallenSail(-404, 65);
+    quay(-229, -337, 23);
+    quay(119, 234, 16);
+    quay(221, 269, 8);
+    anchor(-141, -255);
+    anchor(251, 323);
+    ruin(264, -250, .72);
+    ruin(-152, 330, 2.15);
+    for (int[] a :
+        new int[][] {
+          {-416, -115},
+          {-311, 232},
+          {57, -434},
+          {341, 394},
+          {-77, -243},
+          {-409, -373},
+          {114, -266},
+          {-76, 220},
+          {199, -397},
+          {-338, -213},
+          {423, -240}
+        }) {
+      int x = a[0], y = a[1];
+      if (y > 0 || x > 0) mound(x, y, between(12, 27));
+      else wisps(x, y, 22);
+      for (int i = 0; i < 5; i++) {
+        int u = x + between(-42, 46), v = y + between(8, 31);
+        if (i % 2 == 0) timber(u, v, u + between(7, 34), v + between(-17, 17), between(1, 3));
+        else if ((x + i) % 3 != 0) cargo(u, v, i == 1);
+        else kelp(u, v, 14);
+      }
+    }
+    shells(-413, 235);
+    fan(242, -228, 1, 0xe28d85);
+    wisps(-139, 343, 23);
+    wisps(335, 149, 28);
+    wisps(-345, -202, 18);
+    wisps(376, 75, 18);
+    mound(9, 387, 19);
+    mound(-406, 106, 24);
+    anchor(381, -321);
+    anchor(-272, 251);
+    kelp(351, 26, 22);
+    kelp(158, 280, 18);
+    for (int i = 0; i < 4; i++) wisps(-181 + 31 * i, -286 + between(-15, 15), 12);
+  }
+
+  // A fork of the fault. Cool light grazes the stepped inner walls of the rift.
+  void rift(int x, int y, int length, double slope) {
+    int oldY = y;
+    for (int a = 0; a < length; a++) {
+      double size = sin(a * PI / length);
+      int u = x + a, v = y + (int) round(noise(u, y, 13) * 31 + noise(y, u, 44) * 11 + slope * a);
+      int w = (int) round((29 + 9 * sin(u * .12)) * size) + 1;
+      for (int j = -w; j <= w; j++) {
+        double f = abs(j / (double) w) + .19 * noise(u, v + j, 84);
+        int c = f < .51 ? 0x010c25 : f < .69 ? 0x083146 : f < .83 ? 0x104661 : 0x348999;
+        if (f <= .31) c = mix(0x07717b, 0x021131, f * 3);
+        tint(u, v + j, c, .95 * min(1, 4 * size));
+      }
+      if (a % 7 == 0) {
+        int k = rng.nextBoolean() ? 1 : -1;
+        column(u, v + w * k, between(4, 9), between(4, 12));
+      }
+      int mid = v + between(-1, 1);
+      if (a > 0) line(u - 1, oldY, u, mid, mix(0x106473, 0x5ed4cb, size));
+      if (a % 23 == 12) {
+        int k = rng.nextBoolean() ? 1 : -1;
+        for (int t = 0; t < 13; t++)
+          tint(u - t, v + k * t + (int) round(1.5 * sin(t * .66)), 0x54cfbe, .84 - t * .06);
+      }
+      oldY = mid;
+    }
+  }
+
+  void geode(int x, int y, int hue, int h) {
+    halo(x, y - h / 2, h + 22, h + 18, hue, .42);
+    halo(x + 13, y + 3, h + 9, 18, NIGHT, .77);
+    for (int s : new int[] {-1, 1, 0, -2, 2}) {
+      int k = s == 0 ? h : between(h / 3, h * 3 / 4);
+      int dx = k * s / 4 + between(-6, 6), a = x + s * 11, b = y + 3 * abs(s);
+      int r = between(5, 9), u = a + dx, v = b - k;
+      shape(a, b, 0x142552, -r, 0, dx - r, 8 - k, dx, -k, dx + r, 8 - k, r, 0, 0, 3);
+      shape(a, b, mix(hue, NIGHT, .46), -r, 0, dx - r, 8 - k, dx, 11 - k, 0, 3);
+      shape(a, b, mix(hue, NIGHT, .18), r, 0, dx + r, 8 - k, dx, 11 - k, 0, 3);
+      shape(a, b, hue, dx - r, 8 - k, dx, -k, dx, 11 - k);
+      shape(a, b, mix(hue, 0xaccbe7, .45), dx + r, 8 - k, dx, -k, dx, 11 - k);
+      line(u, v, u - r, v + 8, 0xb1e7ee);
+      line(u, v + 9, a, b + 1, mix(hue, 0xe1ffea, .29));
+      line(u + r, v + 8, a + r, b, hue);
+      halo(u, v + 6, 19, 20, hue, .39);
+    }
+    vents(x + 3, y + 6);
+  }
+
+  void bone(int x, int y, int u, int v) {
+    ellipse(x + 1, y + 3, 3, 2, NIGHT, .55);
+    line(x, y + 2, u, v + 2, NIGHT);
+    line(x, y + 1, u, v + 1, 0x658292);
+    line(x, y, u, v, 0xc9d5bd);
+    dot(x, y - 1, 0xb2d2c6);
+  }
+
+  // Whale fall. Project the ribs around a curved spine, then scatter pieces of the jaw.
+  void whale(int x, int y) {
+    halo(x + 37, y + 5, 181, 79, 0x072141, .78);
+    for (int i = 0; i <= 132; i += 6) {
+      if (i == 84 || i == 108) continue;
+      int a = x + i, b = y + (int) round(-11 * sin(i * .052) + .06 * i);
+      int r = (int) (22 + 10 * sin(i * .077));
+      if (i < 66)
+        for (int sign : new int[] {-1, 1}) {
+          if (i == 30 && sign == 1) continue;
+          int p = a, q = b;
+          for (int j = 1; j <= 6; j++) {
+            double t = j * PI / 11;
+            int u = a + (int) round(12 * (1 - cos(t * 1.48)));
+            int v = b + (int) round((r - 2) * sign * sin(t));
+            bone(p, q, u, v);
+            p = u;
+            q = v;
+          }
+        }
+      int w = 4 - i / 45;
+      ellipse(a, b + 1, 4, w + 2, NIGHT, .76);
+      ellipse(a, b, 4, w + 1, 0x486779, 1);
+      rect(a - 2, b - w, 4, w * 2, 0x99b9b6);
+      rect(a - 2, b - w, 1, w * 2, 0xd0cfb3);
+      dot(a + 1, b, 0x305671);
+    }
+    int dark = 0x25445b;
+    for (int s : new int[] {-1, 1}) {
+      shape(x, y, 0x677f8c, -64, 4 * s, -29, 16 * s, -17, 19 * s, -3, 15 * s, 2, 5 * s, -12, 0);
+      shape(x, y, 0x9cb6ae, -64, 4 * s, -27, 10 * s, -15, 15 * s, -6, 12 * s, -4, 0, -24, 4 * s);
+      bone(x - 58, y + 7 * s, x - 28, y + 19 * s);
+      bone(x - 28, y + 19 * s, x - 11, y + 23 * s);
+      bone(x - 63, y + 4 * s, x - 16, y + 10 * s);
+      ellipse(x - 12, y + 9 * s, 6, 4, dark, .96);
+      ellipse(x - 13, y + 10 * s, 4, 2, 0x0d2641, .93);
+      bone(x + 15, y + 17 * s, x + 24, y + 32 * s);
+      bone(x + 24, y + 32 * s, x + 37, y + 39 * s);
+      for (int i = 0; i < 4; i++)
+        bone(x + 36, y + (36 + i * 2) * s, x + between(48, 62), y + (38 + i * 3) * s);
+    }
+    shape(x, y, 0x879b9b, -63, -4, -21, -6, -8, 0, -20, 6, -64, 4);
+    line(x - 60, y, x - 21, y - 1, 0xc3cec0);
+    vents(x - 22, y + 20);
+    vents(x + 97, y + 28);
+  }
+
+  void abyss() {
+    rift(-467, 51, 131, -.52);
+    rift(-234, -202, 224, -.36);
+    rift(76, -386, 197, .61);
+    rift(-433, 271, 143, .48);
+    rift(42, 453, 334, -.44);
+    whale(-53, 241);
+    for (int j = 0; j < 75; j++) {
+      int u = between(-132, 86), v = between(216, 273);
+      if (abs(v - 241) < 18 && u < 34) continue;
+      tint(u, v + 1, NIGHT, .8);
+      tint(u, v, 0x6a969d, .58);
+      if (j % 7 == 0) bone(u, v, u + between(2, 9), v + between(-4, 5));
+    }
+    for (int[] p :
+        new int[][] {
+          {382, -141, 59},
+          {-333, 242, 42},
+          {44, -245, 36},
+          {-106, 399, 49},
+          {-417, -254, 38},
+          {243, 287, 28}
+        }) {
+      int x = p[0], y = p[1];
+      basalt(x - 19, y, 1);
+      geode(x, y, (x > 100 || x < -320) ? 0x4fc7e8 : 0x8882ed, p[2]);
+    }
+    for (int[] p :
+        new int[][] {
+          {-354, -129},
+          {241, -207},
+          {385, 72},
+          {333, 203},
+          {121, -390},
+          {-189, 220},
+          {-29, -414},
+          {-483, 172}
+        }) {
+      int x = p[0], y = p[1];
+      halo(x, y, 74, 43, 0x32b5c2, .27);
+      for (int j = 0; j < 12; j++) {
+        int u = x + between(-33, 33), v = y + between(-14, 14);
+        column(u, v, between(4, 8), between(3, 10));
+      }
+      vents(x, y);
+    }
+  }
+
+  void obelisk(int x, int y, int h) {
+    halo(x + 8, y + 2, 36, 14, NIGHT, .85);
+    course(x, y - 3, 16, 6, 0x234864);
+    course(x, y - 8, 13, 6, JADE);
+    shape(x, y, NIGHT, -10, -8, -7, 10 - h, 0, -h, 8, 10 - h, 10, -8);
+    shape(x, y, 0x28717c, -9, -8, -6, 11 - h, 2, 12 - h, 3, -8);
+    shape(x, y, 0x1f446a, 3, -8, 2, 12 - h, 8, 10 - h, 9, -8);
+    shape(x, y, 0x7bdfbc, -6, 11 - h, 0, -h, 2, 12 - h);
+    shape(x, y, 0x428b99, 8, 10 - h, 0, -h, 2, 12 - h);
+    line(x - 9, y - 8, x - 6, y + 10 - h, TURQUOISE);
+    line(x + 3, y - 8, x + 2, y + 12 - h, 0x497893);
+    for (int a = 15; a < h - 15; a += 6) {
+      rect(x - 4, y - a, 4, 1, 0x104362);
+      rect(x - 3, y - a - 2, between(1, 3), 1, 0x4ac6ad);
+    }
+    halo(x, y - h + 6, 27, 28, 0x2dedc2, .29);
+  }
+
+  void sanctuary(int x, int y) {
+    halo(x + 15, y - 23, 143, 89, NIGHT, .76);
+    for (int j = 4; j >= 0; j--) course(x - j * 3, y + j * 5, 83 + 4 * j, 6, 0x285978);
+    // Recess the cella behind broken columns and a fluted lintel.
+    rect(x - 66, y - 62, 137, 61, NIGHT);
+    for (int j = 0; j < 7; j++) {
+      for (int i = -3; i <= 3; i++) {
+        int u = x + i * 18 + (j % 2) * 8;
+        int c = mix(0x0d2652, 0x125372, .6 * rng.nextDouble());
+        rect(u - 8, y - 60 + j * 8, 17, 7, c);
+        rect(u - 8, y - 60 + j * 8, 17, 1, mix(c, JADE, .24));
+      }
+    }
+    rect(x - 17, y - 40, 34, 40, 0x030e33);
+    rect(x - 20, y - 44, 40, 4, 0x326078);
+    for (int i : new int[] {-2, -1, 1, 2}) {
+      int k = i / abs(i);
+      pier(x + 22 * k + (i - k) * 43, y - 4, i == 2 ? 22 : 48, i == 2);
+      if (abs(i) == 1) halo(x + 13 * i, y - 17, 13, 32, 0x38d29a, .21);
+    }
+    for (int j = 0; j < 6; j++) {
+      int u = x + between(46, 78), v = y - 61;
+      int length = between(6, 17);
+      for (int i = 0; i < length; i++)
+        rect(u + (int) round(sin(i * .4)), v + i, 2, 1, mix(0x0c4860, 0x4fb8a3, i * .053));
+    }
+    for (int q = -2; q <= 2; q++) {
+      course(x + 33 * q, y - 65, 17, 6, 0x275173);
+      for (int k = -2; k <= 2; k++) rect(x + q * 33 + k * 6, y - 64, 3, 3, 0x5c969d);
+      course(x + 34 * q, y - 70, 17, 5, 0x34566d);
+    }
+    shape(x, y, 0x32647d, -85, -69, 0, -103, 85, -69);
+    shape(x, y, 0x102e58, -66, -72, 0, -96, 66, -72);
+    for (int k : new int[] {-1, 1}) {
+      line(x, y - 103, x + k * 85, y - 69, 0x7dbeac);
+      line(x, y - 98, x + k * 78, y - 68, 0x62acb1);
+      for (int j = 0; j < 4; j++) {
+        int a = x + k * (16 + j * 9);
+        shape(a, y, 0x468a91, 0, -75, k * 9, -82, k * 9, -76);
+      }
+    }
+    ellipse(x, y - 82, 10, 10, JADE, 1);
+    ellipse(x, y - 82, 8, 8, NIGHT, 1);
+    shape(x, y, 0x70e8ca, -5, -82, 0, -89, 5, -82, 0, -75);
+    halo(x, y - 82, 22, 19, 0x34e7c5, .46);
+    for (int j = 0; j < 5; j++) {
+      int a = x + 36 + between(-3, 3);
+      line(a, y - 88, a + 3, y - 80, NIGHT);
+      line(a + 3, y - 80, a - 1, y - 73, NIGHT);
+      line(a - 1, y - 73, a + 5, y - 66, NIGHT);
+    }
+    harbour(x - 97, y + 4, 4);
+    reefGlow(x - 63, y + 4, 19, 0x2ccea0);
+    reefGlow(x + 62, y + 13, 18, 0x4998df);
+  }
+
+  void astrolabe(int x, int y) {
+    // The compass rose is a floor mosaic seen through several metres of water.
+    halo(x, y + 5, 129, 64, NIGHT, .83);
+    for (int j = -41; j <= 41; j++)
+      for (int i = -78; i <= 78; i++) {
+        double r = hypot(i, j * 1.88), a = atan2(j * 1.88, i);
+        if (r > 77) continue;
+        double section = fract(a * 32 / TAU);
+        int c = 0x143f60;
+        if (r > 63) c = section < .065 ? NIGHT : section < .14 ? 0x418596 : 0x285675;
+        else if (r > 51) c = section < .14 ? 0x49978f : 0x112d51;
+        else if (r > 24) c = 0x18526a;
+        if (abs(r - 49) < 1 || abs(r - 75) < 1.7 || abs(r - 23) < 1) c = TURQUOISE;
+        if (cos(a * 4) > .87 && sin(a * 2) < -.25 && r > 53) continue;
+        if (hash(i, j) < .12) c = mix(c, NIGHT, .47);
+        dot(x + i, y + j, c);
+      }
+    for (int k = 0; k < 8; k++) {
+      double a = TAU * k / 8;
+      int n = k % 2 == 0 ? 47 : 30;
+      int u = x + (int) round(cos(a) * n), v = y + (int) round(sin(a) * n * .54);
+      for (int s : new int[] {-1, 1}) {
+        int p = x + (int) round(9 * cos(a) - s * 7 * sin(a));
+        int q = y + (int) round(5 * sin(a) + s * 4 * cos(a));
+        polygon(s < 0 ? 0x359593 : 0x78baa6, x, y, u, v, p, q);
+      }
+    }
+    ellipse(x, y, 9, 6, NIGHT, 1);
+    ellipse(x, y, 7, 4, 0x238c8d, 1);
+    ellipse(x, y, 3, 2, 0x7fe2c0, 1);
+    halo(x, y, 37, 26, 0x27f0bd, .33);
+    for (int i = 0; i < 10; i++) {
+      int u = x + between(-54, -27), v = y + between(11, 33);
+      ellipse(u, v, 4, 2, NIGHT, .44);
+      rect(u - 2, v - 2, between(3, 5), 2, 0x30687b);
+    }
+    obelisk(x - 86, y - 5, 52);
+    obelisk(x + 86, y - 6, 38);
+    reefGlow(x + 47, y + 31, 24, 0x309dd8);
+  }
+
+  void drownedCity() {
+    sanctuary(-85, -236);
+    astrolabe(-118, 305);
+    for (int k = 0; k < 8; k++) {
+      int u = 387 + 2 * k, v = 28 - 7 * k, half = 61 - 6 * k;
+      course(u, v, half, 8, mix(0x215172, JADE, k * .09));
+      for (int i = 10 + k % 2 * 6; i < 2 * half; i += 14) rect(u - half + i, v + 1, 1, 6, 0x0c3657);
+      rect(u - 10, v, 21, 7, 0x28658a);
+      rect(u - 10, v + 2, 21, 1, 0x3a8292);
+      rect(u - 10, v + 4, 21, 2, 0x194468);
+    }
+    obelisk(401, -27, 77);
+    harbour(321, 31, 6);
+    reefGlow(363, 52, 26, 0x22caa8);
+    reefGlow(441, 24, 16, 0x548edb);
+    harbour(-476, 101, 9);
+    arch(-409, 118);
+    reefGlow(-445, 125, 14, 0x369de9);
+    reefGlow(-370, 117, 16, 0x34d7ac);
+    for (int[] p :
+        new int[][] {
+          {-288, -228},
+          {242, -221},
+          {-356, 282},
+          {132, 317},
+          {321, 243},
+          {53, -384},
+          {-24, 422},
+          {372, -275}
+        }) {
+      int x = p[0], y = p[1];
+      harbour(x - 30, y - 12, between(3, 5));
+      if (abs(x) < 300) obelisk(x, y, between(35, 54));
+      else pier(x, y, 27, true);
+      reefGlow(x + 13, y + 14, between(12, 19), y > 10 ? 0x479ae0 : 0x28dbad);
+    }
+  }
+
   static double fract(double x) {
     return x - floor(x);
   }
@@ -906,9 +1595,32 @@ public final class Seabed {
     }
   }
 
+  void offshore() {
+    // Keep a separate random stream for the original surface glints and moonlight.
+    int[] inshore = pixels.clone();
+    Random surface = rng;
+    rng = new Random(79341 + stage * 1397);
+    switch (stage) {
+      case 0 -> coralGardens();
+      case 1 -> lostConvoy();
+      case 2 -> abyss();
+      case 3 -> drownedCity();
+    }
+    rng = surface;
+    // Preserve the original framing exactly and fade in the new banks over 24 pixels.
+    for (int v = -N / 2; v < N / 2; v++)
+      for (int u = -N / 2; u < N / 2; u++) {
+        int i = index(u, v);
+        if (inshore[i] == pixels[i]) continue;
+        double blend = mask(max(abs(u) - 315, abs(v) - 177) / 24.0);
+        pixels[i] = mix(inshore[i], pixels[i], blend * (stage == 1 ? .81 : .96));
+      }
+  }
+
   void save(File dir) throws Exception {
     floorTile();
     chart();
+    offshore();
     finish();
     if (stage == 3) moonlight();
     ImageIO.write(image, "png", new File(dir, "ocean" + stage + ".png"));

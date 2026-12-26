@@ -24,7 +24,7 @@ final class NightView {
     r.note(r.game.desktop ? "按方向键或 WASD，驶近金色浮标。" : "推动左摇杆，驶近金色浮标。", x, cy - 33, 17, ICE);
     r.note(r.game.desktop ? "松开方向键，在圈内停船约一秒。" : "松开左摇杆，在圈内停船约一秒。", x, cy + 6, 17, ICE);
     r.note("集齐三件宝物，再回到绿色灯塔圈。", x, cy + 45, 17, ICE);
-    r.note("海面平静，没有敌舰，时间不限。", x, cy + 84, 17, FOAM);
+    r.note("海图金点标出宝物，夜航没有时限。", x, cy + 84, 17, FOAM);
     r.button(cx - 220, cy + 149, 166, 54, "返回", false);
     r.icon(7, cx, cy + 148, 46);
     r.button(cx + 216, cy + 149, 180, 54, r.game.autoStart ? "开始夜航" : "继续", true);
@@ -34,8 +34,8 @@ final class NightView {
     double time = b.time * (r.game.calm ? .5 : 1);
     for (int i = 0; i < 42; i++) {
       double dist = i / 42., f = sin(time * 1.9 + i * 13.48);
-      double x = r.cx + 95 + cos(4 + 9.63 * i) * 27 + f * 9;
-      double y = r.cy - 287 + round(7.7 * i + 1.8 * sin(time + i * 4.62));
+      double x = r.ox + 95 + cos(4 + 9.63 * i) * 27 + f * 9;
+      double y = r.oy - 287 + round(7.7 * i + 1.8 * sin(time + i * 4.62));
       double width = round(12 + f * 8 + 9 * sin(i * 32.69));
       if (width < 2) continue;
       r.box(
@@ -50,7 +50,7 @@ final class NightView {
   static void buoys(Renderer r, Battle b) {
     for (Dive.Site point : b.dive.sites) {
       if (point.recovered) continue;
-      double x = r.cx + point.x, y = r.cy + point.y;
+      double x = r.ox + point.x, y = r.oy + point.y;
       double k = Battle.clamp((155 - hypot(point.x - b.player.x, point.y - b.player.y)) / 92, 0, 1);
       double phase = b.time * 1.9 + point.icon;
       if (k > 0) {
@@ -70,7 +70,7 @@ final class NightView {
   static void winch(Renderer r, Battle b) {
     for (Dive.Site point : b.dive.sites) {
       if (point.recovered && point.rise > 0) {
-        double x = r.cx + point.x, y = r.cy + point.y;
+        double x = r.ox + point.x, y = r.oy + point.y;
         double f = 1 - point.rise / 1.4;
         double lift = y - max(18, min(y - 106, 31 + f * 43));
         r.s.alpha(min(1, point.rise * 3.3));
@@ -78,7 +78,7 @@ final class NightView {
         r.icon(point.icon, x, lift, 52);
         r.s.alpha(1);
       } else if (!point.recovered && point.progress > 0) {
-        double x = r.cx + b.player.x, y = r.cy + b.player.y;
+        double x = r.ox + b.player.x, y = r.oy + b.player.y;
         r.ring(x, y, 51, 6, 0xb0081b37);
         r.progress(x, y, 51, point.progress, FOAM);
       }

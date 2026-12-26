@@ -7,7 +7,7 @@ import java.util.Random;
 
 /** Optional quiet voyage. A stopped ship operates its winch automatically inside a search ring. */
 final class Dive {
-  static final int[][] ANCHORS = {{-245, -75}, {163, -108}, {193, 54}, {-170, 53}, {-37, -106}};
+  static final int[][] ANCHORS = {{-494, -227}, {401, -292}, {485, 181}, {-378, 154}, {-63, -142}};
   static final String[] NAMES = {"黄铜六分仪", "月光珍珠", "翡翠王冠"};
   static final double DISTANCE = 54, WINCH_SECONDS = 1.15;
   final Site[] sites = new Site[NAMES.length];

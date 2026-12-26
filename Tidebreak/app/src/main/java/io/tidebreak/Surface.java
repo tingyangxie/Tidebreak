@@ -16,10 +16,11 @@ interface Surface {
     "impact",
     "ocean3",
     "relics",
-    "pennants"
+    "pennants",
+    "surf"
   };
   int[] MAPS = {1, 2, 3, 11};
-  int RELICS = 12, PENNANTS = 13;
+  int RELICS = 12, PENNANTS = 13, SURF = 14;
 
   void push(double x, double y, double radians);
 

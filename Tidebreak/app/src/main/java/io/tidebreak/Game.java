@@ -30,6 +30,7 @@ final class Game {
   boolean sound, autoStart, desktop, calm;
   int dives, previousLayout;
   static final int NIGHT = Mission.SALVAGE.ordinal();
+  static final int LESSONS = 4, NIGHT_LESSON = LESSONS;
 
   // The optional unscored voyage is kept independent from campaign progression.
   boolean night() {
@@ -51,15 +52,28 @@ final class Game {
     this.store = store;
     this.audio = audio;
     sound = store.read("sound", 1) == 1;
-    calm = store.read("calm", 1) == 1;
+    calm = store.read("v4-calm", 0) == 1;
+    // Keep access to visited seas on upgrade. A longer rescue course needs its own records.
     unlocked = 0;
-    dives = store.read("v3-dives", 0);
+    dives = store.read("v4-dives", 0);
     for (int i = 0; i < stars.length; i++) {
-      stars[i] = store.read("v3-stars" + i, 0);
-      best[i] = store.read("v3-best" + i, 0);
-      if (stars[i] > 0) unlocked = min(stars.length - 1, i + 1);
+      stars[i] = store.read("v4-stars" + i, 0);
+      best[i] = store.read("v4-best" + i, 0);
+      if (stars[i] > 0 || store.read("v3-stars" + i, 0) > 0)
+        unlocked = min(stars.length - 1, i + 1);
     }
   }
+
+  final Battle.Audio events =
+      new Battle.Audio() {
+        public void play(int id) {
+          Game.this.play(id);
+        }
+
+        public void at(int id, double dx, double dy) {
+          if (sound) audio.at(id, dx, dy);
+        }
+      };
 
   void play(int id) {
     if (sound) audio.play(id);
@@ -78,19 +92,20 @@ final class Game {
     resetInput();
     page = next;
     enteredAt = clock;
+    audio.scene(this);
     accumulator = 0;
   }
 
   void guide(boolean start) {
     autoStart = start;
     backPage = page;
-    lesson = page == Page.PAUSED && night() ? NIGHT : 0;
+    lesson = page == Page.PAUSED && night() ? NIGHT_LESSON : 0;
     show(Page.GUIDE);
   }
 
   void start(int index) {
     chapter = index;
-    battle = new Battle(index, this::play);
+    battle = new Battle(index, events);
     if (night()) {
       battle.dive.avoidRepeat(previousLayout, battle.dispersion);
       previousLayout = battle.dive.layout;
@@ -130,6 +145,7 @@ final class Game {
   void tick(double seconds) {
     seconds = min(.1, max(0, seconds));
     clock += seconds;
+    audio.scene(this);
     if (page != Page.PLAY) return;
     if (battle.ended) {
       battle.fade(seconds);
@@ -157,14 +173,14 @@ final class Game {
       accumulator -= Battle.STEP;
       if (battle.ended && battle.player.hp > 0) {
         if (night()) {
-          store.write("v3-dives", ++dives);
+          store.write("v4-dives", ++dives);
           return;
         }
         int t = (int) ceil(battle.time);
         stars[chapter] = max(battle.stars(), stars[chapter]);
         if (best[chapter] == 0 || best[chapter] > t) best[chapter] = t;
-        store.write("v3-stars" + chapter, stars[chapter]);
-        store.write("v3-best" + chapter, best[chapter]);
+        store.write("v4-stars" + chapter, stars[chapter]);
+        store.write("v4-best" + chapter, best[chapter]);
         unlocked = max(unlocked, min(stars.length - 1, chapter + 1));
       }
     }
@@ -176,9 +192,16 @@ final class Game {
 
   void down(int id, double x, double y) {
     double cx = w * .5, cy = h * .5;
+    if ((page == Page.HOME || page == Page.PAUSED) && hit(x, y, w - 51, 43, 80, 70)) {
+      sound = !sound;
+      store.write("sound", sound ? 1 : 0);
+      audio.scene(this);
+      play(Battle.CLICK);
+      return;
+    }
     if ((page == Page.HOME || page == Page.PAUSED) && hit(x, y, w - 165, 43, 136, 56)) {
       calm = !calm;
-      store.write("calm", calm ? 1 : 0);
+      store.write("v4-calm", calm ? 1 : 0);
       play(Battle.CLICK);
       return;
     }
@@ -207,16 +230,12 @@ final class Game {
     Page old = page;
     switch (page) {
       case HOME:
-        if (hit(x, y, w - 51, 43, 80, 70)) {
-          sound = !sound;
-          store.write("sound", sound ? 1 : 0);
-          play(Battle.CLICK);
-        } else if (hit(x, y, w * .27, cy + 46, 320, 60)) {
-          if (store.read("learnedV3", 0) == 0) guide(true);
+        if (hit(x, y, w * .27, cy + 46, 320, 60)) {
+          if (store.read("learnedV4", 0) == 0) guide(true);
           else show(Page.CHART);
         } else if (hit(x, y, w * .27 - 84, cy + 118, 152, 54)) {
           guide(true);
-          lesson = NIGHT;
+          lesson = NIGHT_LESSON;
         } else if (hit(x, y, w * .27 + 84, cy + 118, 152, 54)) guide(false);
         break;
       case CHART:
@@ -229,19 +248,20 @@ final class Game {
       case GUIDE:
         if (hit(x, y, cx + 324, cy - 174, 66, 62)) back();
         else if (hit(x, y, cx - 220, cy + 149, 166, 54)) {
-          if (lesson == 0 || lesson == NIGHT) back();
+          if (lesson == 0 || lesson == NIGHT_LESSON) back();
           else lesson--;
           play(Battle.CLICK);
         } else if (hit(x, y, cx + 216, cy + 149, 180, 54)) {
-          if (lesson == NIGHT) {
+          if (lesson == NIGHT_LESSON) {
             if (autoStart) start(NIGHT);
             else back();
-          } else if (lesson < 2) {
+          } else if (lesson + 1 < LESSONS) {
             lesson++;
             play(Battle.CLICK);
           } else {
-            store.write("learnedV3", 1);
-            if (autoStart) start(0);
+            store.write("learnedV4", 1);
+            if (autoStart && unlocked > 0) show(Page.CHART);
+            else if (autoStart) start(0);
             else back();
           }
         }
@@ -287,7 +307,9 @@ final class Game {
     mouseX = x;
     mouseY = y;
     if (trigger != MOUSE || page != Page.PLAY) return;
-    aimVector(x - w * .5 - battle.player.x, y - h * .5 - battle.player.y);
+    aimVector(
+        x - w * .5 + battle.camera.x - battle.player.x,
+        y - h * .5 + battle.camera.y - battle.player.y);
   }
 
   void aimVector(double a, double b) {

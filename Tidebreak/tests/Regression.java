@@ -36,14 +36,14 @@ class Regression {
     g.w = w;
     g.h = h;
     double cx = w * .5, cy = h * .5;
-    check(g.calm, "reduced motion by default");
+    check(!g.calm, "moderate weather by default");
     tap(g, w - 165, 43);
-    check(!g.calm && !new Game(store, id -> {}).calm, "motion setting saved");
+    check(g.calm && new Game(store, id -> {}).calm, "motion setting saved");
     tap(g, w - 51, 43);
     check(!g.sound && !new Game(store, i -> {}).sound, "mute");
     tap(g, w * .27, cy + 46);
     check(g.page == Game.Page.GUIDE, "intro");
-    for (int j = 0; j < 3; j++) {
+    for (int j = 0; j < Game.LESSONS; j++) {
       check(g.lesson == j, "guide sequence");
       tap(g, cx + 216, cy + 149);
     }
@@ -85,7 +85,7 @@ class Regression {
     g.tick(.08);
     check(g.battle.time == time && !g.battle.aiming && g.battle.salvos == 1, "pause cancels");
     tap(g, w - 165, 43);
-    check(g.calm && g.page == Game.Page.PAUSED, "change motion during pause");
+    check(!g.calm && g.page == Game.Page.PAUSED, "change motion during pause");
     tap(g, cx, cy + 24);
     g.back();
     check(g.page == Game.Page.PAUSED, "guide returns to pause");
@@ -192,6 +192,19 @@ class Regression {
   }
 
   static void missions() {
+    for (int i = 0; i < 30; i++) {
+      Battle route = new Battle(1, id -> {}, new Random(i));
+      check(
+          route.kits.size() == 2 && route.boats.get(0).range(route.boats.get(1)) > 1000,
+          "offshore route");
+      for (Battle.Body kit : route.kits) {
+        check(
+            abs(kit.x) > 560 && abs(kit.x) < Battle.WEST_EAST && abs(kit.y) < Battle.SOUTH,
+            "reachable outer supply");
+        for (Battle.Body boat : route.boats)
+          check(kit.range(boat) > 180, "distinct rescue markers");
+      }
+    }
     Battle rescue = new Battle(1, id -> {});
     rescue.enemies.clear();
     rescue.player.x = rescue.harbor.x;
@@ -233,7 +246,7 @@ class Regression {
     Memory store = new Memory();
     Game g = new Game(store, id -> {});
     tap(g, g.w * .27 - 84, g.h / 2. + 118);
-    check(g.page == Game.Page.GUIDE && g.lesson == Game.NIGHT, "salvage guide");
+    check(g.page == Game.Page.GUIDE && g.lesson == Game.NIGHT_LESSON, "salvage guide");
     tap(g, g.w / 2. + 216, g.h / 2. + 149);
     check(
         g.page == Game.Page.PLAY && g.night() && g.battle.enemies.isEmpty(),
@@ -242,7 +255,7 @@ class Regression {
     check(g.battle.dash > 0 && g.battle.salvos == 0, "night boost");
     g.pause();
     tap(g, g.w / 2., g.h / 2. + 24);
-    check(g.lesson == Game.NIGHT, "night pause has a relevant manual");
+    check(g.lesson == Game.NIGHT_LESSON, "night pause has a relevant manual");
     tap(g, g.w / 2. + 216, g.h / 2. + 149);
     check(g.page == Game.Page.PAUSED, "night guide returns to pause");
     // A straight dash can land on a northern buoy. Begin the stationary test at spawn.
@@ -356,11 +369,20 @@ class Regression {
   }
 
   public static void main(String[] args) {
+    Memory previous = new Memory();
+    previous.write("v3-stars0", 3);
+    previous.write("v3-stars1", 2);
+    previous.write("v3-best1", 11);
+    Game upgrade = new Game(previous, id -> {});
+    check(
+        upgrade.unlocked == 2 && upgrade.best[1] == 0 && upgrade.stars[1] == 0,
+        "keep access, separate records on upgrade");
     menu(864, 648);
     menu(960, 540);
     menu(1170, 540);
     aim();
     gunnery();
+    SeaTrials.simulate();
     night();
     routes();
     missions();

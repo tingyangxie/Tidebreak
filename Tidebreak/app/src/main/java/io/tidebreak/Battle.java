@@ -9,6 +9,12 @@ import java.util.Random;
 final class Battle {
   interface Audio {
     void play(int sample);
+
+    default void at(int sample, double dx, double dy) {
+      play(sample);
+    }
+
+    default void scene(Game game) {}
   }
 
   static final int FIRE = 0,
@@ -24,7 +30,12 @@ final class Battle {
       BROADSIDE = 10,
       WINCH = 11,
       THUNDER = 12,
-      FX_COUNT = 13;
+      SPLASH = 13,
+      STRAIN = 14,
+      GULL = 15,
+      HURT = 16,
+      ABOARD = 17,
+      FX_COUNT = 18;
   static final double STEP = 1. / 60,
       RANGE = 502,
       RELOAD = 2.0,
@@ -34,11 +45,12 @@ final class Battle {
   static final double MIN_DRAW = .36;
   static final int SHELLS = 3;
   final Mission mission;
+  final FollowCamera camera = new FollowCamera();
   Dive dive;
   final ArrayList<Body> towed = new ArrayList<>();
   final Lagoon lagoon;
   final ArrayList<Body> boats = new ArrayList<>();
-  final Body harbor = new Body(-10, 158, 0, 4, 1);
+  final Body harbor = new Body(-28, 369, 0, 4, 1);
   String message = "";
   double messageTime;
 
@@ -52,6 +64,7 @@ final class Battle {
   static final class Body {
     double x, y, angle, speed, cd, flash, aim, warning;
     int crossed;
+    final HullMotion motion = new HullMotion();
     double lift, muzzle, shotAngle, sinkAge, feedback;
     int volleyHits, volleyDamage;
     double prevX, prevY;
@@ -158,7 +171,7 @@ final class Battle {
   int cursor, ticks, hits, salvos;
   double time, dash, dashCd, hurt, repair, lightning, stormX, stormY, stormTimer = 7.8;
   boolean ended;
-  final Random dispersion;
+  final Random dispersion, weather;
   boolean aiming;
   double focus, direction, waveNotice, lastSpread, turnRate, dry;
   int disrupted;
@@ -191,7 +204,7 @@ final class Battle {
     }
 
     boolean active() {
-      return id > 0 && travel < 1400;
+      return id > 0 && travel < 3440;
     }
   }
 
@@ -201,6 +214,7 @@ final class Battle {
 
   Battle(int level, Audio sound, Random rng) {
     dispersion = rng;
+    weather = new Random(rng.nextLong());
     this.level = level;
     this.sound = sound;
     for (int i = 0; i < spray.length; i++) spray[i] = new Speck();
@@ -236,7 +250,7 @@ final class Battle {
   // Aiming and steering are independent. All shells originate inside the visible cone.
   static double spread(double charge) {
     double f = clamp(charge / FOCUS_TIME, 0, 1);
-    return toRadians(1.2 + 28.8 * (1 - f * f * (3 - 2 * f)));
+    return toRadians(4.6 + 26.4 * (1 - f * f * (3 - 2 * f)));
   }
 
   void aim(double angle) {
@@ -264,11 +278,14 @@ final class Battle {
       return;
     }
     lastSpread = spread(focus);
-    // Stratification keeps a quick shot broad without making individual pellets predictable.
+    // Independent draws can cluster on either side. The first gun has a
+    // modest centre bias, and even a fully settled broadside can miss.
     for (int i = 0; i < SHELLS; i++) {
-      double offset = lastSpread * (2 * (i + dispersion.nextDouble()) / SHELLS - 1);
+      double offset = lastSpread * (dispersion.nextDouble() * 2 - 1);
+      if (i == 0) offset = .65 * offset + .35 * lastSpread * (dispersion.nextDouble() * 2 - 1);
+      double velocity = MUZZLE_SPEED * (.968 + dispersion.nextDouble() * .064);
       int power = focus >= FOCUS_TIME ? 32 : focus >= 1.55 ? 24 : 16;
-      Shot shell = new Shot(player, direction + offset, 0, false, power, MUZZLE_SPEED);
+      Shot shell = new Shot(player, direction + offset, 0, false, power, velocity);
       shell.delay = i * STEP * 2.5;
       shell.precise = focus >= FOCUS_TIME;
       shots.add(shell);
@@ -297,12 +314,15 @@ final class Battle {
   }
 
   void waves() {
-    if (time >= nextWave) {
-      // Anchor the wave to the chart so it travels across the whole arena.
+    // Downwind sailing can keep the current crest beside the ship for longer than
+    // the normal gap. Let it leave view before replacing its collision front.
+    if (time >= nextWave && (!swell.active() || swell.distance(player.x, player.y) < -865)) {
+      // Spawn upwind of the player once, then leave the crest in world space.
       double angle =
           (swell.id % 2 == 0 ? 1 : -1) * (.45 + .16 * (swell.id % 3))
               + (swell.id % 3 == 1 ? PI : 0);
-      swell.launch(0, 0, angle, 136 + level * 12);
+      swell.launch(player.x, player.y, angle + (weather.nextDouble() - .5) * .32, 136 + level * 12);
+      for (Body e : enemies) if (swell.distance(e.x, e.y) < 0) e.crossed = swell.id;
       nextWave = time + mission.waveGap;
     }
     if (!swell.active()) return;
@@ -315,8 +335,8 @@ final class Battle {
   void wash(Body b) {
     if (b.crossed == swell.id || swell.distance(b.x, b.y) > 0) return;
     b.crossed = swell.id;
-    b.lift = .56;
-    burst(b, 0xc0faff, 26);
+    b.motion.shove(b, swell);
+    burst(b, 0xc0faff, 9);
     if (b == player) {
       if (aiming) {
         disrupted++;
@@ -381,14 +401,18 @@ final class Battle {
     double cruise = throttle * 101 * (1 - .37 * min(1, abs(delta) / PI));
     p.speed = dash > 0 ? 198 : p.speed + (cruise - p.speed) * (p.speed > cruise ? .085 : .108);
     p.move();
-    constrain(p);
-    wake(p);
     messageTime = max(0, messageTime - STEP);
 
     waveNotice = max(0, waveNotice - STEP);
     dry = max(0, dry - STEP);
     int beforeWave = disrupted;
-    if (mission.waveGap > 0) waves();
+    if (mission.waveGap > 0) {
+      waves();
+      p.motion.advance(p, swell);
+    }
+    constrain(p);
+    wake(p);
+    camera.step(p);
     if (aiming && disrupted == beforeWave && focus < FOCUS_TIME) {
       focus = min(FOCUS_TIME, focus + STEP);
       if (focus >= FOCUS_TIME) sound.play(READY);
@@ -426,8 +450,11 @@ final class Battle {
     double d = b.range(player), a = b.bearing(player);
     double flank = (i % 2 == 0 ? 1 : -1) * (d > 300 ? .24 : d < 145 ? 2.34 : 1.42);
     b.angle = turn(b.angle, a + flank, STEP * 1.72);
-    b.speed = (d > 370 ? 74 : level == 0 ? 27 : b.kind == 2 ? 27 : 38) * (b.warning > 0 ? .68 : 1);
+    b.speed =
+        (d > 490 ? 109 : d > 370 ? 78 : level == 0 ? 27 : b.kind == 2 ? 27 : 38)
+            * (b.warning > 0 ? .68 : 1);
     b.move();
+    b.motion.advance(b, swell);
     for (Body other : enemies) if (other != b) separate(b, other, 72);
     separate(b, player, 79);
     constrain(b);
@@ -455,7 +482,7 @@ final class Battle {
                   145 + level * 22));
         smoke(b, b.aim);
         b.cd = (level == 0 ? 3.2 : level == 1 ? 2.65 : 2.2) + random.nextDouble() * .6;
-        sound.play(FIRE);
+        sound.at(FIRE, b.x - player.x, b.y - player.y);
       }
     } else if (b.cd <= 0 && d < 355) {
       double lead = level == 0 ? 0 : level == 1 ? .32 : .75;
@@ -467,17 +494,13 @@ final class Battle {
     }
   }
 
-  // The center of the hull stays inside the marked channel, independent of screen size.
-  static final double WEST_EAST = 365, NORTH = -132, SOUTH = 176;
-
-  static double lowerLimit(double x) {
-    return SOUTH - 141 * clamp((abs(x) - 95) / 160, 0, 1);
-  }
+  // The camera can show water outside the perimeter. Only hulls must stay inside.
+  static final double WEST_EAST = 1040, NORTH = -640, SOUTH = 640;
 
   static void constrain(Body b) {
     double inset = b.kind == 2 ? 23 : 0;
     b.x = clamp(b.x, -WEST_EAST + inset, WEST_EAST - inset);
-    b.y = clamp(b.y, NORTH + inset, lowerLimit(b.x) - inset * .53);
+    b.y = clamp(b.y, NORTH + inset, SOUTH - inset);
   }
 
   static void separate(Body b, Body other, double gap) {
@@ -487,6 +510,11 @@ final class Battle {
       b.x += cos(a) * (gap - d);
       b.y += sin(a) * (gap - d);
     }
+  }
+
+  double rainfall() {
+    if (level == 1) return max(0, sin(time * .27 - .72)) * .55;
+    return level == 2 ? .67 + .3 * sin(time * .42) : 0;
   }
 
   void storm() {
@@ -500,7 +528,7 @@ final class Battle {
       stormTimer = 8.4;
       lightning = .29;
       burst(new Body(stormX, stormY, 0, 0, 0), 0x99eeff, 48);
-      sound.play(THUNDER);
+      sound.at(THUNDER, stormX - player.x, stormY - player.y);
     }
   }
 
@@ -510,7 +538,7 @@ final class Battle {
     player.flash = .22;
     hurt = .72;
     burst(player, 0xff7448, 20);
-    sound.play(IMPACT);
+    sound.play(HURT);
   }
 
   void projectiles() {
@@ -523,8 +551,9 @@ final class Battle {
       s.x += s.vx * STEP;
       s.y += s.vy * STEP;
       s.life -= STEP;
-      if (s.life <= 0 || abs(s.x) > 402 || s.y < -185 || s.y > 218) {
+      if (s.life <= 0 || abs(s.x) > WEST_EAST + 60 || s.y < NORTH - 60 || s.y > SOUTH + 60) {
         splashes.add(new Splash(s.x, s.y));
+        sound.at(SPLASH, s.x - player.x, s.y - player.y);
         shots.remove(i);
         continue;
       }
@@ -539,7 +568,7 @@ final class Battle {
           if (hypot(b.x - s.x, b.y - s.y) > (b.kind == 2 ? 28 : 20)) continue;
           hits++;
           s.life = 0;
-          if (b.flash <= 0) sound.play(IMPACT);
+          if (b.flash <= 0) sound.at(IMPACT, b.x - player.x, b.y - player.y);
           b.volleyHits = b.feedback > 0 ? b.volleyHits + 1 : 1;
           int dealt = b.kind == 2 ? max(1, (int) round(s.damage * (1 - armor() / 100.))) : s.damage;
           b.volleyDamage = (b.feedback > 0 ? b.volleyDamage : 0) + dealt;
@@ -557,7 +586,7 @@ final class Battle {
             }
             wrecks.add(b);
             kits.add(b);
-            sound.play(SINK);
+            sound.at(SINK, b.x - player.x, b.y - player.y);
           }
           break;
         }

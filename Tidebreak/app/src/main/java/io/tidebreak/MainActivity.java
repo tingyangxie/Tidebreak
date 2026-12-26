@@ -2,10 +2,10 @@ package io.tidebreak;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
-import android.content.res.AssetFileDescriptor;
 import android.graphics.*;
 import android.media.AudioAttributes;
-import android.media.SoundPool;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.os.Bundle;
 import android.view.*;
 import java.io.IOException;
@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    board.mixer.foreground(true);
     board.running = true;
     board.last = 0;
     board.invalidate();
@@ -33,13 +34,13 @@ public final class MainActivity extends Activity {
   protected void onPause() {
     board.running = false;
     board.game.pause();
-    board.pool.autoPause();
+    board.mixer.foreground(false);
     super.onPause();
   }
 
   @Override
   protected void onDestroy() {
-    board.pool.release();
+    board.mixer.close();
     super.onDestroy();
   }
 
@@ -82,14 +83,56 @@ public final class MainActivity extends Activity {
     return true;
   }
 
+  // Only the audio worker writes the track. Drawing and multi-touch never wait for the device.
+  static final class Speaker implements Soundscape.Device {
+    AudioTrack track;
+
+    public void open() {
+      android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+      AudioFormat format =
+          new AudioFormat.Builder()
+              .setSampleRate(Soundscape.RATE)
+              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+              .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+              .build();
+      int minimum =
+          AudioTrack.getMinBufferSize(
+              Soundscape.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+      track =
+          new AudioTrack.Builder()
+              .setAudioAttributes(
+                  new AudioAttributes.Builder()
+                      .setUsage(AudioAttributes.USAGE_GAME)
+                      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                      .build())
+              .setAudioFormat(format)
+              .setBufferSizeInBytes(Math.max(minimum, 4 * Soundscape.BLOCK * 4))
+              .setTransferMode(AudioTrack.MODE_STREAM)
+              .build();
+      track.play();
+    }
+
+    public void write(short[] s) throws IOException {
+      int i = 0;
+      while (i < s.length) {
+        int n = track.write(s, i, s.length - i, AudioTrack.WRITE_BLOCKING);
+        if (n <= 0) throw new IOException("AudioTrack write failed " + n);
+        i += n;
+      }
+    }
+
+    public void close() {
+      if (track != null) track.release();
+    }
+  }
+
   final class Board extends View implements Surface {
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint pixels = new Paint();
     final Rect source = new Rect();
     final RectF dest = new RectF();
     final Bitmap[] art = new Bitmap[IMAGES.length];
-    final int[] fx = new int[Battle.FX_COUNT];
-    final SoundPool pool;
+    final Soundscape mixer;
     final Game game;
     final Renderer renderer;
     Canvas canvas;
@@ -100,15 +143,6 @@ public final class MainActivity extends Activity {
     Board() {
       super(MainActivity.this);
       setKeepScreenOn(true);
-      pool =
-          new SoundPool.Builder()
-              .setMaxStreams(9)
-              .setAudioAttributes(
-                  new AudioAttributes.Builder()
-                      .setUsage(AudioAttributes.USAGE_GAME)
-                      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                      .build())
-              .build();
       String[] names = IMAGES;
       try {
         for (int i = 0; i < names.length; i++) {
@@ -116,11 +150,7 @@ public final class MainActivity extends Activity {
             art[i] = BitmapFactory.decodeStream(in);
           }
         }
-        for (int i = 0; i < fx.length; i++) {
-          try (AssetFileDescriptor fd = getAssets().openFd("fx" + i + ".wav")) {
-            fx[i] = pool.load(fd, 1);
-          }
-        }
+        mixer = new Soundscape(name -> getAssets().open(name), System.nanoTime());
       } catch (IOException e) {
         throw new IllegalStateException(e);
       }
@@ -136,11 +166,15 @@ public final class MainActivity extends Activity {
                   prefs.edit().putInt(k, v).apply();
                 }
               },
-              i -> {
-                pool.play(fx[i], .53f, .53f, 1, 0, 1);
-                if (i == Battle.READY) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                if (i == Battle.BREAKER) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-              });
+              mixer);
+      mixer.touch =
+          id ->
+              performHapticFeedback(
+                  id == Battle.READY
+                      ? HapticFeedbackConstants.CLOCK_TICK
+                      : HapticFeedbackConstants.LONG_PRESS);
+      mixer.scene(game);
+      mixer.start(new Speaker());
       renderer = new Renderer(game);
     }
 

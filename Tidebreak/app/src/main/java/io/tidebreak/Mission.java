@@ -5,9 +5,9 @@ import static java.lang.Math.*;
 
 /** Mission rules are separate from ship movement, weapons and drawing. */
 enum Mission {
-  REEF("珊瑚浅湾", "击沉巡逻艇", "瞄准移动目标，蓄满后松手齐射", 22, 13) {
+  REEF("珊瑚浅湾", "击沉巡逻艇", "瞄准移动目标，蓄满后松手齐射", 28, 13) {
     void populate(Battle b) {
-      b.spawn(230, -64, 1, 146, 2.4);
+      b.spawn(283 + b.weather.nextInt(49), -80 + b.weather.nextInt(95), 1, 146, 2.4);
     }
 
     boolean won(Battle b) {
@@ -18,12 +18,23 @@ enum Mission {
       return "击沉  " + (1 - b.enemies.size()) + "/1";
     }
   },
-  RESCUE("暮色海峡", "接回两艇，护送返港", "驶近两艘金色救生艇，再回到灯塔", 26, 10.6) {
+  RESCUE("暮色海峡", "接回两艇，护送返港", "驶近两艘金色救生艇，再回到灯塔", 44, 10.6) {
     void populate(Battle b) {
-      b.spawn(-303, 2, 1, 90, 1.4);
-      b.spawn(281, -119, 1, 90, 3);
-      b.boats.add(new Body(-202, -108, 0, 3, 1));
-      b.boats.add(new Body(222, 27, 0, 3, 1));
+      b.spawn(-394, -36, 1, 90, 1.4);
+      b.spawn(450, -145, 1, 90, 3);
+      // Mirrored courses take the rescue beyond the initial screen, with two possible pickups
+      // first.
+      int side = b.weather.nextBoolean() ? 1 : -1;
+      int route = b.weather.nextInt(3);
+      int a = route == 0 ? 660 : route == 1 ? 430 : 730;
+      int c = route == 0 ? 490 : route == 1 ? 680 : 415;
+      int north = route == 0 ? -267 : route == 1 ? -426 : -74;
+      int south = route == 0 ? 196 : route == 1 ? 56 : 342;
+      b.boats.add(
+          new Body(-side * (a + b.weather.nextInt(95)), north - b.weather.nextInt(83), 0, 3, 1));
+      b.boats.add(
+          new Body(side * (c + b.weather.nextInt(91)), south + b.weather.nextInt(86), 0, 3, 1));
+      offshoreSupplies(b, side);
     }
 
     void step(Battle b) {
@@ -31,7 +42,7 @@ enum Mission {
         Body raft = b.boats.get(i);
         if (b.player.range(raft) > 47) continue;
         b.towed.add(b.boats.remove(i));
-        b.sound.play(HEAL);
+        b.sound.play(ABOARD);
         b.burst(raft, 0xffdc74, 22);
         b.message = b.boats.isEmpty() ? "全员接回  ·  驶向灯塔" : "接回一艇  ·  还有一艇";
         b.messageTime = 1.35;
@@ -58,11 +69,12 @@ enum Mission {
       return b.boats.isEmpty() ? "返回灯塔" : "救援  " + (2 - b.boats.size()) + "/2";
     }
   },
-  FLAGSHIP("风暴之眼", "击沉紫帆旗舰", "每艘护卫替旗舰抵挡 30% 伤害", 48, 9.8) {
+  FLAGSHIP("风暴之眼", "击沉紫帆旗舰", "每艘护卫替旗舰抵挡 30% 伤害", 57, 10.4) {
     void populate(Battle b) {
-      b.spawn(225, -78, 1, 90, 2.3);
-      b.spawn(-248, 18, 1, 90, 3.7);
-      b.spawn(28, 152, 2, 242, 4.6);
+      b.spawn(262 + b.weather.nextInt(86), -85, 1, 90, 2.3);
+      b.spawn(-304 - b.weather.nextInt(98), 9 + b.weather.nextInt(99), 1, 90, 3.7);
+      b.spawn(7 + b.weather.nextInt(98), 310 + b.weather.nextInt(88), 2, 242, 4.6);
+      offshoreSupplies(b, b.weather.nextBoolean() ? 1 : -1);
     }
 
     boolean won(Battle b) {
@@ -92,6 +104,15 @@ enum Mission {
       b.dive.step(b);
     }
   };
+
+  // Optional repairs require a detour. They do not change the number of objectives.
+  static void offshoreSupplies(Battle b, int side) {
+    b.kits.add(
+        new Body(-side * (688 + b.weather.nextInt(158)), 335 + b.weather.nextInt(142), 0, 4, 1));
+    b.kits.add(
+        new Body(side * (579 + b.weather.nextInt(245)), -330 - b.weather.nextInt(167), 0, 4, 1));
+  }
+
   static final int CAMPAIGN_SIZE = FLAGSHIP.ordinal() + 1;
   final String name, goal, hint;
   final int par;

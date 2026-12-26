@@ -15,15 +15,58 @@ final class Lagoon {
     {0x9305223b, 0xb5116269, 0xc231ae96, 0xce61ddc8, 0xca0c4a6b, 0xcb8ad6ed, 0x47fdf6}
   };
 
-  // Crooked bands leave open water between the beds. The first one lies across the starting bow.
-  private static final int[][] BEDS = {
-    {-15, -85}, {114, 77}, {-162, 26}, {235, -133}, {-282, -108}, {-47, 166}, {303, 44}
-  };
+  // Counts across the entire chart, including a strip of sea beyond the navigable boundary.
+  private static final int[] BEDS = {58, 48, 36, 54}, SCHOOLS = {17, 14, 9, 17};
 
-  // The moonlit meadow runs across the approaches, leaving the objects on the bottom legible.
-  private static final int[][] PORT_BEDS = {
-    {-12, -53}, {-100, -81}, {92, -44}, {113, 38}, {-100, 37}, {26, 94}
-  };
+  // Place each new group in the largest of several sampled gaps. This keeps open water between
+  // groups without a grid or a repeating tile. The first group marks a route past the starting bow.
+  private static final class Spot {
+    final double x, y;
+
+    Spot(double x, double y) {
+      this.x = x;
+      this.y = y;
+    }
+  }
+
+  private static Spot[] scatter(int count, double firstX, double firstY, Random random) {
+    Spot[] spots = new Spot[count];
+    spots[0] = new Spot(firstX, firstY);
+    double halfWidth = Battle.WEST_EAST + 300;
+    double top = Battle.NORTH - 180, bottom = Battle.SOUTH + 180;
+    for (int i = 1; i < count; i++) {
+      double best = -1, pickX = 0, pickY = 0;
+      for (int sample = 0; sample < 9; sample++) {
+        double x = random.nextDouble() * (2 * halfWidth) - halfWidth;
+        double y = top + random.nextDouble() * (bottom - top);
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int j = 0; j < i; j++) {
+          double dx = spots[j].x - x, dy = (spots[j].y - y) * 1.3;
+          nearest = min(nearest, dx * dx + dy * dy);
+        }
+        if (nearest > best) {
+          best = nearest;
+          pickX = x;
+          pickY = y;
+        }
+      }
+      spots[i] = new Spot(pickX, pickY);
+    }
+    return spots;
+  }
+
+  private static boolean visible(Renderer r, double x, double y, double margin) {
+    return x >= -margin && y >= -margin && x <= r.w + margin && y <= r.h + margin;
+  }
+
+  private static boolean nearby(Battle b, Spot spot, double margin) {
+    if (abs(b.player.x - spot.x) <= margin && abs(b.player.y - spot.y) <= margin) return true;
+    for (int i = 0; i < b.enemies.size(); i++) {
+      Body ship = b.enemies.get(i);
+      if (abs(ship.x - spot.x) <= margin && abs(ship.y - spot.y) <= margin) return true;
+    }
+    return false;
+  }
 
   // Each run of a colour is one block. The dark centre sits behind the translucent leading rim.
   private static final String[] BELL = {
@@ -48,8 +91,9 @@ final class Lagoon {
   private static void jelly(
       Renderer r, double x, double y, double time, double size, int[] colors) {
     double stroke = sin(time * 1.48);
-    x = round(x + 17 * sin(time * .29));
-    y = round(y + 8 * sin(time * .55) - 2 * stroke);
+    x += 17 * sin(time * .29);
+    y += 8 * sin(time * .55) - 2 * stroke;
+    if (!visible(r, x, y, 36)) return;
     double unit = size * (1 - .075 * stroke);
     for (int layer = 5; layer > 0; layer--)
       r.dot(x, y - 4, layer * 3.2 * size, tint(colors[4], .09 - layer * .014));
@@ -59,8 +103,8 @@ final class Lagoon {
       double u = anchor, v = y;
       double span = size * (3.6 - .6 * abs(strand) + .4 * sin(strand * 4));
       for (int j = 1; j <= 4; j++) {
-        double a = round(anchor + j * size * .61 * sin(time * 1.87 + strand * .95 - j * 1.1));
-        double b = round(y + j * span);
+        double a = anchor + j * size * .61 * sin(time * 1.87 + strand * .95 - j * 1.1);
+        double b = y + j * span;
         r.line(u, v, a, b, size * (strand == 0 ? 1.58 : .84), tint(colors[4], .8 - j * .115));
         u = a;
         v = b;
@@ -68,18 +112,18 @@ final class Lagoon {
     }
     for (int row = 0; row < BELL.length; row++) {
       String cells = BELL[row];
-      double top = round(y + (row - 8) * size);
+      double top = round((row - 8) * size);
       for (int start = 0; start < cells.length(); ) {
         char cell = cells.charAt(start);
         int end = start + 1;
         while (end < cells.length() && cells.charAt(end) == cell) end++;
         if (cell != ' ') {
-          double left = round(x + (start - 8.5) * unit);
+          double left = round((start - 8.5) * unit);
           r.box(
-              left,
-              top,
-              round(x + (end - 8.5) * unit) - left,
-              round(y + (row - 7) * size) - top,
+              x + left,
+              y + top,
+              round((end - 8.5) * unit) - left,
+              round((row - 7) * size) - top,
               colors[cell - '0']);
         }
         start = end;
@@ -87,11 +131,14 @@ final class Lagoon {
     }
   }
 
-  private static void jellies(Renderer r, double x, double y, double time) {
-    jelly(r, x - 137, y - 154, time + 2, 1.9, IRIS);
-    jelly(r, x - 174, y - 135, time + 1, 1.18, MINT);
-    jelly(r, x - 86, y + 89, time + 11, 1.44, MINT);
-    jelly(r, x + 293, y - 38, time + 6, 1.7, IRIS);
+  private void jellies(Renderer r, double ox, double oy, double time) {
+    for (int i = 0; i < bells.length; i++) {
+      double x = ox + bells[i].x, y = oy + bells[i].y;
+      if (!visible(r, x, y, 88)) continue;
+      double phase = time * (.82 + i % 7 * .061) + i * 3.41 + 2;
+      jelly(r, x, y, phase, 1.6 + .3 * cos(i * 71), i % 3 == 1 ? MINT : IRIS);
+      if (i % 5 == 0) jelly(r, x - 37 * cos(i), y + 19 + 17 * sin(i * 1.3), phase - 1, 1.15, MINT);
+    }
   }
 
   private static int tint(int rgb, double alpha) {
@@ -109,17 +156,62 @@ final class Lagoon {
     return current + (target - current) * (target > current ? .23 : .019);
   }
 
-  private static final int PER_BED = 13;
+  private static final class Bed {
+    final Spot root;
+    final Leaf[] leaves;
+    final double width, slope;
+    boolean settling;
+
+    Bed(Spot root, Random random) {
+      this.root = root;
+      width = 23 + 25 * random.nextDouble();
+      slope = random.nextDouble() * .85 - .425;
+      leaves = new Leaf[5 + (int) (width / 6) + random.nextInt(3)];
+      for (int i = 0; i < leaves.length; i++) leaves[i] = new Leaf(this, i, random);
+    }
+
+    void step(Battle b, double current) {
+      boolean contact = nearby(b, root, 116);
+      // A crest may pass between the camera and a distant ship. Test the whole patch first.
+      boolean crest = b.swell.active() && abs(b.swell.distance(root.x, root.y)) < 150;
+      if (!contact && !crest && !settling) return;
+      settling = false;
+      for (Leaf leaf : leaves) {
+        leaf.step(b, current, contact, crest);
+        settling |= leaf.pressed > .004 || leaf.glow > .003;
+      }
+    }
+
+    void draw(Renderer r, double ox, double oy, double time, int[] palette, boolean moonlit) {
+      double x = ox + root.x, y = oy + root.y;
+      if (!visible(r, x, y, 90)) return;
+      for (int j = -2; j <= 2; j++) {
+        double offset = j * width * .38;
+        double span = width * (.95 - abs(j) * .14);
+        double left = x + offset - span * .5, top = y + offset * slope;
+        if (left >= r.w || left + span <= 0 || top - 4 >= r.h || top + 7 <= 0) continue;
+        r.box(left, top - 4, span, 9, 0x26032c3f);
+        r.box(left + 6, top + 2, span - 7, 5, 0x22032c3f);
+      }
+      for (Leaf leaf : leaves)
+        if (visible(r, ox + leaf.x, oy + leaf.y, 35)) leaf.draw(r, ox, oy, time, palette, moonlit);
+    }
+  }
 
   private static final class Leaf {
-    double x, y, length, lean, bendX, bendY, pressed, phase, fork, glow;
-    boolean bud;
+    final double x, y, length, lean, phase, fork;
+    final boolean bud;
+    double bendX, bendY, pressed, glow;
 
-    Leaf(int x, int y, int index, Random random) {
+    Leaf(Bed bed, int index, Random random) {
       // Build from the back of the clump forward to keep overlapping tips in shadow.
       double across = random.nextDouble() * 2 - 1;
-      this.x = x + across * 34 + random.nextDouble() * 4;
-      this.y = y + index * 1.5 - 10 + 8 * across + random.nextDouble() * 4;
+      x = bed.root.x + across * bed.width + random.nextDouble() * 4;
+      y =
+          bed.root.y
+              + (index - bed.leaves.length * .5) * 1.5
+              + across * bed.width * bed.slope
+              + random.nextDouble() * 4;
       length = (10 + random.nextDouble() * 12) * (1 - abs(across) * .45);
       lean = across * .46 + random.nextDouble() * .32 - .16;
       phase = this.x * .058 + this.y * .027;
@@ -141,27 +233,34 @@ final class Lagoon {
       pressed = force;
     }
 
-    void step(Battle battle, double current) {
+    void step(Battle battle, double current, boolean contact, boolean crest) {
       double decay = .983;
       bendX *= decay;
       bendY *= decay;
       pressed *= decay;
-      push(battle.player);
+      if (contact) {
+        push(battle.player);
+        for (int i = 0; i < battle.enemies.size(); i++) push(battle.enemies.get(i));
+      }
       if (current > 0 || glow > 0) glow = excite(glow, pressed * current * 1.4);
-      for (int i = 0; i < battle.enemies.size(); i++) push(battle.enemies.get(i));
       Battle.Swell wave = battle.swell;
-      if (wave.active()) {
-        double crest = wave.distance(x, y);
-        if (crest > -12 && crest < 15 && pressed < .52) {
-          bendX = wave.nx * .56;
-          bendY = wave.ny * .56;
-          pressed = .52;
+      if (crest) {
+        double distance = wave.distance(x, y);
+        // The blades begin bending on the approaching slope and straighten slowly behind it.
+        if (distance > -12 && distance < 34) {
+          double force = .52 * smooth(min(1, 1 - distance / 34));
+          if (force > pressed) {
+            bendX = wave.nx * force * 1.08;
+            bendY = wave.ny * force * 1.08;
+            pressed = force;
+          }
         }
       }
     }
 
     void draw(Renderer r, double ox, double oy, double time, int[] palette, boolean moonlit) {
-      double x0 = round(ox + x), y0 = round(oy + y);
+      // Snap the sprite to its own pixel grid, not to the scrolling camera.
+      double x0 = ox + round(x), y0 = oy + round(y);
       double sway = sin(time * 1.55 - phase) * .21 + sin(time * .77 + phase * .5) * .1;
       double across = length * ((lean + sway) * (1 - pressed) + bendX);
       double rise = length * (pressed - 1 + bendY);
@@ -177,8 +276,8 @@ final class Lagoon {
       r.line(elbowX, elbowY, tipX, tipY, moonlit ? 1.6 : 2.6, palette[2]);
       if (moonlit) {
         // Small alternating side fronds keep their orientation as the main stem is swept aside.
-        double finX = round(elbowX + rise * fork * .63 + across * .17);
-        double finY = round(elbowY - across * fork * .63 + rise * .17);
+        double finX = elbowX + round(rise * fork * .63 + across * .17);
+        double finY = elbowY + round(-across * fork * .63 + rise * .17);
         r.line(elbowX, elbowY, finX, finY, 2, fork < 0 ? 0xa12498a6 : 0x9926b093);
         r.box(finX - 1, finY - 1, 2, 2, bud ? 0xaf9af9df : 0x932fd5c7);
         r.box(elbowX - 1, elbowY - 1, 2, 2, 0x854bcaaa);
@@ -194,21 +293,57 @@ final class Lagoon {
     }
   }
 
-  private static final class Fish {
-    double x, y, vx, vy, schoolX, schoolY, phase, offsetX, offsetY, glow;
+  private static final class School {
+    final Spot home;
+    final Fish[] members;
+    final double ux, uy, rate, major, minor, turn, reach;
+    boolean scattered;
 
-    Fish(double cx, double cy, int slot, Random random) {
-      schoolX = cx;
-      schoolY = cy;
-      phase = .25 * slot + .35 * random.nextDouble();
-      offsetX = slot * 10 - 31;
-      offsetY = random.nextDouble() * 28 - 14;
-      x = schoolX + offsetX;
-      y = schoolY + offsetY;
+    School(Spot home, Random random) {
+      this.home = home;
+      double heading = random.nextDouble() * PI * 2;
+      ux = cos(heading);
+      uy = sin(heading);
+      rate = .31 + random.nextDouble() * .29;
+      major = 58 + random.nextDouble() * 46;
+      minor = 18 + random.nextDouble() * 26;
+      turn = random.nextDouble() * 2 * PI;
+      reach = hypot(major, minor) + 39; // Radius of the path plus the widest formation.
+      members = new Fish[4 + random.nextInt(5)];
+      for (int i = 0; i < members.length; i++) members[i] = new Fish(this, i, random);
     }
 
-    void avoid(Body ship) {
-      double dx = x - ship.x, dy = y - ship.y;
+    void step(Battle b, double current) {
+      // The path itself is a function of world time. Only evasion needs persistent simulation.
+      if (!scattered && !nearby(b, home, reach + 105)) return;
+      scattered = false;
+      for (Fish fish : members) {
+        fish.step(b, current, this);
+        scattered |= fish.moving();
+      }
+    }
+
+    void draw(Renderer r, double ox, double oy, double time, int[] palette, boolean moonlit) {
+      if (!visible(r, ox + home.x, oy + home.y, reach + (scattered ? 96 : 0) + 18)) return;
+      for (Fish fish : members) fish.draw(r, ox, oy, time, palette, moonlit, this);
+    }
+  }
+
+  private static final class Fish {
+    final double phase, offsetX, offsetY, size;
+    double x, y, vx, vy, glow;
+
+    Fish(School school, int slot, Random random) {
+      phase = school.turn + .12 * slot + .27 * random.nextDouble();
+      size = .80 + .35 * (school.minor - 18) / 26 + .06 * cos(phase * 8);
+      double along = (slot - (school.members.length - 1) * .5) * 10;
+      double across = random.nextDouble() * 28 - 14;
+      offsetX = school.home.x + along * school.ux - across * school.uy;
+      offsetY = school.home.y + along * school.uy + across * school.ux;
+    }
+
+    void avoid(Body ship, double px, double py) {
+      double dx = px - ship.x, dy = py - ship.y;
       double distance2 = dx * dx + dy * dy;
       if (distance2 >= 78 * 78) return;
       double force = (1 - distance2 / (78 * 78)) * 20 / sqrt(distance2 + 2);
@@ -216,39 +351,61 @@ final class Lagoon {
       vy += dy * force;
     }
 
-    void step(Battle battle, double current) {
-      double t = battle.time + phase;
-      double targetX = schoolX + offsetX + 87 * sin(t * .5);
-      double targetY = schoolY + offsetY + 34 * sin(t * .79);
-      // Each fish eases back into its slot instead of reversing as soon as the hull passes.
-      vx += (targetX - x) * .075 - vx * .074;
-      vy += (targetY - y) * .075 - vy * .074;
-      avoid(battle.player);
+    boolean moving() {
+      return abs(x) + abs(y) + abs(vx) + abs(vy) > .04 || glow > .003;
+    }
+
+    void step(Battle battle, double current, School s) {
+      double t = battle.time * s.rate + phase;
+      double along = s.major * sin(t), across = s.minor * sin(t * 1.57 + s.turn);
+      double px = offsetX + s.ux * along - s.uy * across + x;
+      double py = offsetY + s.uy * along + s.ux * across + y;
+      // Integrate only the displacement from a fish's moving slot, with a damped return.
+      vx -= x * .075 + vx * .074;
+      vy -= y * .075 + vy * .074;
+      avoid(battle.player, px, py);
       if (current > 0 || glow > 0) {
-        double dx = battle.player.x - x, dy = battle.player.y - y;
+        double dx = battle.player.x - px, dy = battle.player.y - py;
         glow = excite(glow, current * min(1, max(0, 1 - (dx * dx + dy * dy) / 10816) * 1.9));
       }
-      for (int i = 0; i < battle.enemies.size(); i++) avoid(battle.enemies.get(i));
+      for (int i = 0; i < battle.enemies.size(); i++) avoid(battle.enemies.get(i), px, py);
       double scale = min(1, 108 / sqrt(vx * vx + vy * vy + 1));
       vx *= scale;
       vy *= scale;
       x += vx * Battle.STEP;
       y += vy * Battle.STEP;
+      double distance2 = x * x + y * y;
+      if (distance2 > 96 * 96) {
+        double limit = 96 / sqrt(distance2);
+        x *= limit;
+        y *= limit;
+      }
     }
 
-    void draw(Renderer r, double ox, double oy, double time, int[] palette, boolean moonlit) {
-      double length = sqrt(vx * vx + vy * vy);
-      double dx = length < 1 ? 1 : vx / length, dy = length < 1 ? 0 : vy / length;
-      double kick = sin(time * 8 + phase * 13) * 1.65;
-      double px = ox + x, py = oy + y, tx = px - dx * 4, ty = py - dy * 4;
+    void draw(
+        Renderer r, double ox, double oy, double time, int[] palette, boolean moonlit, School s) {
+      double t = time * s.rate + phase;
+      double along = s.major * sin(t), across = s.minor * sin(t * 1.57 + s.turn);
+      double px = ox + offsetX + s.ux * along - s.uy * across + x;
+      double py = oy + offsetY + s.uy * along + s.ux * across + y;
+      if (!visible(r, px, py, 17)) return;
+      double forward = s.major * s.rate * cos(t),
+          lateral = s.minor * 1.57 * s.rate * cos(t * 1.57 + s.turn);
+      double courseX = s.ux * forward - s.uy * lateral + vx,
+          courseY = s.uy * forward + s.ux * lateral + vy;
+      double length = sqrt(courseX * courseX + courseY * courseY);
+      double dx = size * (length < 1 ? s.ux : courseX / length),
+          dy = size * (length < 1 ? s.uy : courseY / length);
+      double kick = sin(time * (moonlit && r.game.calm ? 5 : 8) + phase * 13) * 1.65;
+      double tx = px - dx * 4, ty = py - dy * 4;
       if (glow > .03) {
         double strength = r.game.calm ? .75 * glow : glow;
         r.line(tx - dx * 9, ty - dy * 9, tx, ty, 1.7, tint(0x16f7ed, .29 * strength));
         r.dot(px, py, 9, tint(0x0dfdea, .09 * strength));
         r.dot(px, py, 5, tint(0x0dfdea, .16 * strength));
       }
-      r.line(tx, ty, px + dx * 6, py + dy * 6, 2.6, palette[4]);
-      r.line(px - dx * 2, py - dy * 2, px + dx * 3, py + dy * 3, 4.4, palette[4]);
+      r.line(tx, ty, px + dx * 6, py + dy * 6, 2.6 * size, palette[4]);
+      r.line(px - dx * 2, py - dy * 2, px + dx * 3, py + dy * 3, 4.4 * size, palette[4]);
       r.line(tx, ty, tx - dx * 4 - dy * (kick - 2), ty - dy * 4 + dx * (kick - 2), 1.8, palette[4]);
       r.line(tx, ty, tx - dx * 4 - dy * (kick + 2), ty - dy * 4 + dx * (kick + 2), 1.8, palette[4]);
       r.line(px - dx * 2, py - dy * 2 - 1, px + dx * 3, py + dy * 3 - 1, 1.5, palette[5]);
@@ -261,7 +418,7 @@ final class Lagoon {
             py + dx * 3 - dy * 2,
             1.3,
             0xa23ca6d3);
-        r.box(round(px + 4 * dx) - 1, round(py + 4 * dy) - 1, 1.5, 1.5, 0xe3a2f8ff);
+        r.box(px + 4 * dx - 1, py + 4 * dy - 1, 1.5, 1.5, 0xe3a2f8ff);
       }
     }
   }
@@ -271,10 +428,10 @@ final class Lagoon {
   }
 
   private final int[] palette;
-  private final int[][] roots;
   private final boolean moonlit;
-  private final Leaf[] leaves;
-  private final Fish[] fish;
+  private final Bed[] beds;
+  private final School[] schools;
+  private final Spot[] bells;
   private final Spark[] glow;
   private final Random random;
   private int next;
@@ -282,22 +439,16 @@ final class Lagoon {
   Lagoon(int level) {
     int type = min(COLORS.length - 1, max(0, level));
     moonlit = type == 3;
-    roots = moonlit ? PORT_BEDS : BEDS;
     glow = new Spark[moonlit ? 112 : 72];
     palette = COLORS[type];
     random = new Random(7351L + type);
-    leaves = new Leaf[(moonlit ? roots.length : roots.length - type) * PER_BED];
-    for (int i = 0; i < leaves.length; i++) {
-      int[] root = roots[i / PER_BED];
-      leaves[i] = new Leaf(root[0], root[1], i % PER_BED, random);
-    }
-    fish = new Fish[type == 2 ? 7 : 14];
-    for (int i = 0; i < fish.length; i++) {
-      fish[i] =
-          moonlit
-              ? new Fish(i < 7 ? -115 : 93, i < 7 ? -54 : 72, i % 7, random)
-              : new Fish(i < 7 ? -42 : 153, i < 7 ? -106 : 98, i % 7, random);
-    }
+    Spot[] roots = scatter(BEDS[type], -12, moonlit ? -53 : -85, random);
+    beds = new Bed[roots.length];
+    for (int i = 0; i < beds.length; i++) beds[i] = new Bed(roots[i], random);
+    Spot[] shoals = scatter(SCHOOLS[type], moonlit ? -90 : -42, moonlit ? -51 : -106, random);
+    schools = new School[shoals.length];
+    for (int i = 0; i < schools.length; i++) schools[i] = new School(shoals[i], random);
+    bells = moonlit ? scatter(22, -137, -154, random) : new Spot[0];
     for (int i = 0; i < glow.length; i++) glow[i] = new Spark();
   }
 
@@ -328,8 +479,8 @@ final class Lagoon {
   void step(Battle b) {
     double speed = b.player.travelSpeed();
     double current = moonlit ? min(1, speed / 45) : 0;
-    for (Leaf leaf : leaves) leaf.step(b, current);
-    for (Fish f : fish) f.step(b, current);
+    for (Bed bed : beds) bed.step(b, current);
+    for (School school : schools) school.step(b, current);
     for (Spark p : glow) {
       if (p.life <= 0) continue;
       p.life -= Battle.STEP * (moonlit ? .405 : .52);
@@ -347,22 +498,15 @@ final class Lagoon {
   }
 
   void draw(Renderer r, double ox, double oy, Battle b) {
-    for (int i = 0; i < leaves.length; i += PER_BED) {
-      double x = ox + roots[i / PER_BED][0], y = oy + roots[i / PER_BED][1];
-      for (int j = -2; j <= 2; j++) {
-        int width = 32 - 5 * abs(j);
-        r.box(x + j * 13 - width / 2, y + j * 3 - 4, width, 9, 0x26032c3f);
-        r.box(x + j * 13 - width / 2 + 6, y + j * 3 + 2, width - 7, 5, 0x22032c3f);
-      }
-    }
     double time = moonlit && r.game.calm ? b.time * .62 : b.time;
-    for (Leaf leaf : leaves) leaf.draw(r, ox, oy, time, palette, moonlit);
-    for (Fish f : fish) f.draw(r, ox, oy, time, palette, moonlit);
+    for (Bed bed : beds) bed.draw(r, ox, oy, time, palette, moonlit);
+    for (School school : schools) school.draw(r, ox, oy, b.time, palette, moonlit);
     if (moonlit) jellies(r, ox, oy, time);
     for (int i = 0; i < glow.length; i++) {
       Spark p = glow[i];
       if (p.life <= 0) continue;
-      double x = round(ox + p.x), y = round(oy + p.y);
+      double x = ox + p.x, y = oy + p.y;
+      if (!visible(r, x, y, 15)) continue;
       if (moonlit) {
         double f = smooth(min(1, (1 - p.life) * 9)) * smooth(min(1, p.life * 1.4));
         double intensity = f * (r.game.calm ? .75 : 1);
