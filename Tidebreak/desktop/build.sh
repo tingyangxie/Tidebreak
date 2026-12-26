@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build/desktop
 src=app/src/main/java/io/tidebreak
-javac -encoding UTF-8 -d build/desktop "$src/Battle.java" "$src/Game.java" "$src/Surface.java" "$src/Renderer.java" desktop/Desktop.java
+javac -encoding UTF-8 -d build/desktop "$src/Battle.java" "$src/Mission.java" "$src/Lagoon.java" "$src/Game.java" "$src/Surface.java" "$src/Renderer.java" desktop/Desktop.java
 jar --create --file build/Tidebreak.jar --main-class io.tidebreak.Desktop -C build/desktop . -C app/src/main/assets .
 if [ "${1:-}" = "--test" ]; then
     javac -encoding UTF-8 -cp build/Tidebreak.jar -d build/desktop-tests tests/DesktopInput.java

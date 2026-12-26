@@ -84,7 +84,11 @@ public class VoyageTest extends Instrumentation {
                 + ", time "
                 + game.battle.time
                 + ", stars "
-                + game.battle.stars());
+                + game.battle.stars()
+                + ", salvos "
+                + game.battle.salvos
+                + ", hits "
+                + game.battle.hits);
         sleep(950);
         tap(w / 2. + 126, h / 2. + 142);
       }
@@ -129,12 +133,20 @@ public class VoyageTest extends Instrumentation {
               return;
             }
             Battle.Body n = b.nearest();
-            double d = b.player.range(n);
-            double a =
-                b.player.bearing(n)
-                    + (index == 1 ? 1 : -1) * (d > 315 ? .55 : d < 135 ? 1.92 : 1.48);
+            double a;
+            if (b.mission == Mission.RESCUE) {
+              Battle.Body target = b.boats.isEmpty() ? b.harbor : b.boats.get(0);
+              a = b.player.bearing(target);
+            } else {
+              double d = b.player.range(n);
+              a = b.player.bearing(n) - (d > 315 ? .55 : d < 135 ? 1.92 : 1.48);
+            }
             stick[0] = 110 + 60 * cos(a);
             stick[1] = h - 105 + 60 * sin(a);
+            if (n == null || b.mission == Mission.RESCUE) {
+              send(MotionEvent.ACTION_MOVE, stick[0], stick[1]);
+              return;
+            }
             double lead = b.leadTime(n);
             double direction =
                 atan2(
@@ -142,7 +154,7 @@ public class VoyageTest extends Instrumentation {
                     n.x + cos(n.angle) * n.speed * lead - b.player.x);
             aim[0] = w - 110 + 60 * cos(direction);
             aim[1] = h - 105 + 60 * sin(direction);
-            if (!held[0] && b.player.cd < .38) {
+            if (!held[0] && b.player.cd < 1.3) {
               send(MotionEvent.ACTION_POINTER_DOWN | 256, stick[0], stick[1], w - 110, h - 105);
               held[0] = true;
             }
@@ -169,7 +181,7 @@ public class VoyageTest extends Instrumentation {
               }
               if (b.focus >= Battle.FOCUS_TIME
                   && b.player.cd == 0
-                  && !(index == 0 && b.time > 3.25 && b.disrupted == 0 && b.time < 6)) {
+                  && !(index == 0 && b.time > 3.25 && b.disrupted == 0 && b.time < 7.9)) {
                 send(MotionEvent.ACTION_POINTER_UP | 256, stick[0], stick[1], aim[0], aim[1]);
                 held[0] = false;
               }

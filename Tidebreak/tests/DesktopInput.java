@@ -35,13 +35,13 @@ public final class DesktopInput {
     panel.paint(image.getGraphics());
     key(panel, KeyEvent.VK_UP, true);
     pointer(panel, MouseEvent.MOUSE_PRESSED, 1060, 405, MouseEvent.BUTTON1);
-    for (int i = 0; i < 11; i++) game.tick(.1);
+    for (int i = 0; i < 22; i++) game.tick(.1);
     if (game.battle.focus != Battle.FOCUS_TIME
         || game.battle.player.y >= -40
         || game.battle.salvos != 0) throw new AssertionError("Hold and steer");
-    pointer(panel, MouseEvent.MOUSE_DRAGGED, 720, 210, MouseEvent.NOBUTTON);
-    pointer(panel, MouseEvent.MOUSE_RELEASED, 720, 210, MouseEvent.BUTTON1);
-    if (game.battle.salvos != 1 || game.battle.shots.get(0).vy >= -500)
+    pointer(panel, MouseEvent.MOUSE_DRAGGED, 720, 102, MouseEvent.NOBUTTON);
+    pointer(panel, MouseEvent.MOUSE_RELEASED, 720, 102, MouseEvent.BUTTON1);
+    if (game.battle.salvos != 1 || game.battle.shots.get(0).vy >= -350)
       throw new AssertionError("Release");
     key(panel, KeyEvent.VK_UP, false);
     key(panel, KeyEvent.VK_SPACE, true);

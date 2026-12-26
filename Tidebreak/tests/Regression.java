@@ -36,6 +36,9 @@ class Regression {
     g.w = w;
     g.h = h;
     double cx = w * .5, cy = h * .5;
+    check(g.calm, "reduced motion by default");
+    tap(g, w - 165, 43);
+    check(!g.calm && !new Game(store, id -> {}).calm, "motion setting saved");
     tap(g, w - 51, 43);
     check(!g.sound && !new Game(store, i -> {}).sound, "mute");
     tap(g, w * .27, cy + 46);
@@ -60,9 +63,11 @@ class Regression {
     g.up(3);
     check(!g.battle.aiming && g.stick == 7 && g.battle.salvos == 0, "cancel by centering");
     g.down(2, w - 55, h - 105);
-    g.tick(.1);
+    for (int j = 0; j < 5; j++) g.tick(.1);
     g.up(2);
-    check(g.battle.salvos == 1 && g.battle.shots.size() == 5 && g.stick == 7, "volley on release");
+    check(
+        g.battle.salvos == 1 && g.battle.shots.size() == Battle.SHELLS && g.stick == 7,
+        "volley on release");
     g.up(7);
     tap(g, 110, h - 105);
     g.tick(.1);
@@ -75,6 +80,8 @@ class Regression {
     double time = g.battle.time;
     g.tick(.08);
     check(g.battle.time == time && !g.battle.aiming && g.battle.salvos == 1, "pause cancels");
+    tap(g, w - 165, 43);
+    check(g.calm && g.page == Game.Page.PAUSED, "change motion during pause");
     tap(g, cx, cy + 24);
     g.back();
     check(g.page == Game.Page.PAUSED, "guide returns to pause");
@@ -90,7 +97,7 @@ class Regression {
       check(g.chapter == stage, "chapter order");
       g.battle = new Battle(stage, id -> {}, new Random(42));
       for (int j = 0; j < 1800 && g.page == Game.Page.PLAY; j++) {
-        Probe.pilot(g, 0, 1, true);
+        Probe.pilot(g, 0, Battle.FOCUS_TIME, true);
         g.tick(.05);
       }
       check(g.page == (stage == 2 ? Game.Page.COMPLETE : Game.Page.WON), "clear " + stage);
@@ -107,7 +114,7 @@ class Regression {
   static void aim() {
     Battle b = fresh();
     double old = 100;
-    for (int i = 0; i <= 65; i++) {
+    for (int i = 0; i <= 130; i++) {
       double angle = Battle.spread(i / 60.);
       check(angle <= old && angle > 0, "monotone focus");
       old = angle;
@@ -115,15 +122,15 @@ class Regression {
     for (int j = 0; j < 2; j++) {
       b = fresh();
       b.aim(PI - .01);
-      for (int i = 0; i < j * 66; i++) b.step(0, 0);
+      for (int i = 0; i < 30 + j * 105; i++) b.step(0, 0);
       check(b.shots.isEmpty(), "no automatic fire");
       b.release();
-      check(b.shots.size() == 5 && b.salvos == 1, "five shots");
+      check(b.shots.size() == Battle.SHELLS && b.salvos == 1, "three shots");
       for (Battle.Shot shot : b.shots)
         check(abs(Battle.wrap(atan2(shot.vy, shot.vx) - b.direction)) <= b.lastSpread, "cone wrap");
       b.aim(1);
       b.release();
-      check(b.shots.size() == 5, "cannot bypass reload");
+      check(b.shots.size() == Battle.SHELLS, "cannot bypass reload");
     }
     b = fresh();
     b.aim(.41);
@@ -152,6 +159,72 @@ class Regression {
     check(b.player.hp == 100 && b.kits.isEmpty(), "repair");
   }
 
+  static void gunnery() {
+    Battle b = fresh();
+    b.aim(0);
+    for (int j = 0; j < 21; j++) b.step(0, 0);
+    b.release();
+    check(b.shots.isEmpty() && b.player.cd == 0 && b.salvos == 0, "mistap spends no ammunition");
+    for (int tier = 0; tier < 3; tier++) {
+      b = fresh();
+      b.aim(.1);
+      for (int j = 0; j < new int[] {23, 99, 124}[tier]; j++) b.step(0, 0);
+      b.release();
+      check(
+          b.shots.size() == 3 && b.shots.get(0).damage == (16 + 8 * tier),
+          "hold to increase damage");
+    }
+    b.aim(.8);
+    for (int j = 0; j < 124; j++) b.step(0, 0);
+    check(
+        b.player.cd == 0 && b.focus == Battle.FOCUS_TIME, "full charge always ready after reload");
+    b.release();
+    check(b.salvos == 2, "immediate second hold and release");
+    Battle.Body target = new Battle.Body(200, 30, PI / 2, 1, 100);
+    target.speed = 64;
+    double t = b.leadTime(target);
+    check(
+        abs(hypot(200, 30 + t * 64) - Battle.MUZZLE_SPEED * t) < .0001, "moving interception time");
+  }
+
+  static void missions() {
+    Battle rescue = new Battle(1, id -> {});
+    rescue.enemies.clear();
+    rescue.player.x = rescue.harbor.x;
+    rescue.player.y = rescue.harbor.y;
+    rescue.step(0, 0);
+    check(
+        !rescue.ended && rescue.boats.size() == 2,
+        "combat alone and docking early cannot finish rescue");
+    for (int i = 1; i >= 0; i--) {
+      Battle.Body boat = rescue.boats.get(i);
+      rescue.player.x = boat.x;
+      rescue.player.y = boat.y;
+      rescue.step(0, 0);
+      check(!rescue.ended && rescue.boats.size() == i, "rescue in either order, need return");
+    }
+    rescue.player.x = rescue.harbor.x;
+    rescue.player.y = rescue.harbor.y;
+    rescue.step(0, 0);
+    check(rescue.ended && rescue.player.hp > 0, "harbor completes rescue");
+
+    Battle storm = new Battle(2, id -> {});
+    Battle.Body boss = storm.enemies.get(2);
+    for (int i = 2; i >= 0; i--) {
+      check(storm.armor() == i * 30, "guard armor");
+      int hp = boss.hp;
+      storm.shots.add(new Battle.Shot(boss, 0, 0, false, 32, 50));
+      storm.projectiles();
+      check(hp - boss.hp == new int[] {32, 22, 13}[i], "flagship damage reduction");
+      if (i > 0) storm.enemies.remove(0);
+    }
+    check(!storm.mission.won(storm), "sinking guards is insufficient");
+    storm = new Battle(2, id -> {});
+    storm.enemies.remove(2);
+    storm.step(0, 0);
+    check(storm.ended && storm.player.hp > 0 && storm.enemies.size() == 2, "can bypass guards");
+  }
+
   static void keyboard() {
     Game g = new Game(new Memory(), i -> {});
     g.desktop = true;
@@ -160,7 +233,12 @@ class Regression {
     g.down(Game.MOUSE, 710, 270);
     g.tick(.1);
     check(g.dx == 1 && g.battle.aiming && g.battle.focus > 0, "mouse plus keyboard");
-    g.pointer(480, 70);
+    for (int i = 0; i < 5; i++) g.tick(.1);
+    check(
+        abs(Battle.wrap(g.battle.direction - atan2(-g.battle.player.y, 230 - g.battle.player.x)))
+            < .02,
+        "stationary cursor follows moving origin");
+    g.pointer(480 + g.battle.player.x, 70);
     g.up(Game.MOUSE);
     check(abs(g.battle.direction + PI / 2) < .001 && g.battle.salvos == 1, "shoot at cursor");
     g.down(Game.MOUSE, 600, 270);
@@ -169,7 +247,7 @@ class Regression {
     check(g.battle.salvos == 1 && !g.battle.aiming, "right click");
     g.key(2, false);
     g.key(1, true);
-    for (int i = 0; i < 52; i++) {
+    for (int i = 0; i < 72; i++) {
       double a = g.battle.player.angle;
       g.tick(Battle.STEP);
       check(abs(Battle.wrap(a - g.battle.player.angle)) < .09, "bounded angular velocity");
@@ -182,6 +260,8 @@ class Regression {
     menu(960, 540);
     menu(1170, 540);
     aim();
+    gunnery();
+    missions();
     keyboard();
     System.out.println(checks + " gameplay checks passed.");
   }

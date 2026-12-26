@@ -1,0 +1,624 @@
+import static java.lang.Math.*;
+
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
+import java.io.File;
+import java.util.Arrays;
+import java.util.Random;
+import javax.imageio.ImageIO;
+
+/**
+ * Original tileable bathymetry and pixel art. Run from Tidebreak with java art/Seabed.java. To
+ * change the geometry, see the shoal layout in chart(). All primitives wrap at the map edge.
+ */
+public final class Seabed {
+  static final int N = 1024, MASK = N - 1;
+  static final double TAU = PI * 2;
+  static final int[][] OCEAN = {
+    {0x0c3667, 0x0c4e82, 0x09699a, 0x087fa6, 0x0798b0, 0x20afb7, 0x4cbfc0, 0x7ecfc4, 0xa6d8c2},
+    {0x14234b, 0x1b315a, 0x214468, 0x334e75, 0x455e81, 0x637185, 0x897e88, 0xad958e, 0xdba886},
+    {0x070f26, 0x0b1835, 0x102442, 0x10304e, 0x143f5d, 0x16516b, 0x276779, 0x437d8d, 0x6797a3}
+  };
+  final BufferedImage image = new BufferedImage(N, N, BufferedImage.TYPE_INT_RGB);
+  final int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+  final int[] veil = new int[N * N];
+  final float[] depths = new float[N * N];
+  final int stage;
+  final int[] palette;
+  final Random rng;
+  final float[] gradient = new float[256 * 256];
+
+  Seabed(int stage) {
+    this.stage = stage;
+    palette = OCEAN[stage];
+    rng = new Random(82497 + stage * 462);
+    for (int i = 0; i < gradient.length; i++) gradient[i] = rng.nextFloat() - .5f;
+  }
+
+  static int index(int x, int y) {
+    return (x & MASK) + ((y & MASK) << 10);
+  }
+
+  int between(int a, int b) {
+    return a + rng.nextInt(b - a + 1);
+  }
+
+  static int mix(int a, int b, double k) {
+    int v = (int) (max(0, min(1, k)) * 256);
+    return (((a & 0xff00ff) * (256 - v) + (b & 0xff00ff) * v) >>> 8 & 0xff00ff)
+        | (((a & 0xff00) * (256 - v) + (b & 0xff00) * v) >>> 8 & 0xff00);
+  }
+
+  static double smooth(double x) {
+    return x * x * (3 - 2 * x);
+  }
+
+  static double mask(double x) {
+    return smooth(min(1, max(0, x)));
+  }
+
+  static double square(double x) {
+    return x * x;
+  }
+
+  double noise(double x, double y, int n) {
+    double a = x * n / N, b = y * n / N;
+    int u = (int) floor(a), v = (int) floor(b);
+    double fx = smooth(a - u), fy = smooth(b - v);
+    int i = Math.floorMod(u, n), j = Math.floorMod(v, n), k = (i + 1) % n, h = (j + 1) % n;
+    return (gradient[i + 256 * j] * (1 - fx) + gradient[k + 256 * j] * fx) * (1 - fy)
+        + (gradient[i + 256 * h] * (1 - fx) + gradient[k + 256 * h] * fx) * fy;
+  }
+
+  void dot(int x, int y, int color) {
+    pixels[index(x, y)] = color;
+  }
+
+  void tint(int x, int y, int color, double alpha) {
+    int i = index(x, y);
+    pixels[i] = mix(pixels[i], color, alpha);
+  }
+
+  void rect(int x, int y, int w, int h, int c) {
+    for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) dot(i, j, c);
+  }
+
+  void line(int x, int y, int u, int v, int c) {
+    int len = max(1, max(abs(u - x), abs(v - y)));
+    for (int i = 0; i <= len; i++)
+      dot(
+          x + (int) round((u - x) * i / (double) len),
+          y + (int) round((v - y) * i / (double) len),
+          c);
+  }
+
+  void ellipse(int x, int y, int r, int h, int c, double alpha) {
+    for (int b = -h; b <= h; b++) {
+      int l = (int) round(r * sqrt(max(0, 1 - square(b / (h + .2)))));
+      for (int a = -l; a <= l; a++) tint(x + a, y + b, c, alpha);
+    }
+  }
+
+  void polygon(int color, int... xy) {
+    int minY = xy[1], maxY = xy[1];
+    for (int i = 3; i < xy.length; i += 2) {
+      minY = min(minY, xy[i]);
+      maxY = max(maxY, xy[i]);
+    }
+    int[] x = new int[xy.length];
+    for (int row = minY; row < maxY; row++) {
+      int count = 0;
+      for (int i = 0; i < xy.length; i += 2) {
+        int j = (i + 2) % xy.length;
+        if ((xy[i + 1] <= row) == (xy[j + 1] <= row)) continue;
+        x[count++] =
+            (int) round(xy[i] + (xy[j] - xy[i]) * (row + .5 - xy[i + 1]) / (xy[j + 1] - xy[i + 1]));
+      }
+      Arrays.sort(x, 0, count);
+      for (int i = 0; i + 1 < count; i += 2) rect(x[i], row, x[i + 1] - x[i], 1, color);
+    }
+  }
+
+  // Hollow, low-contrast sand ripples below the surface. Every oscillator has an integer period.
+  void floorTile() {
+    for (int y = 0; y < N; y++)
+      for (int x = 0; x < N; x++) {
+        int i = index(x, y);
+        double fine = noise(x, y, 123) * .6 + noise(y, x, 211) * .4;
+        double u = x + 90 * noise(x, y, 5) + 23 * noise(y, x, 16) + 3.4 * noise(x, y, 71);
+        double v = y + 112 * noise(y, x, 5) + 21 * noise(x, y, 18) + 3 * noise(y, x, 65);
+        double a = TAU * u / N, b = TAU * v / N;
+        double bank =
+            switch (stage) {
+              case 0 -> .32 * sin(2 * b + a - .4 * sin(a * 3)) + .14 * cos(3 * a - 2 * b + .8);
+              case 1 -> .26 * sin(b - 2 * a + .44 * cos(b * 4)) + .18 * cos(2 * b + 2 * a);
+              default -> .27 * sin(2 * a + 2 * b + sin(3 * b)) - .17 * cos(a - 3 * b);
+            };
+        double h =
+            .49
+                + .67 * bank
+                + .40 * noise(u, v, 5)
+                + .18 * noise(v, u, 11)
+                + .076 * noise(u, v, 25)
+                + .028 * fine;
+        h += .027 * noise(x, y * 4, 52) + .04 * noise(u, v, 22) + .019 * noise(u, v, 58);
+        h = min(.97, max(.01, h));
+        depths[i] = (float) h;
+        double shade = h * 7.65;
+        double ridge =
+            sin(TAU * (31 * y + 7 * x) / N + 12 * noise(x, y, 6) + 3.5 * noise(y, x, 19));
+        shade +=
+            (mask((h - .41) * 3.4))
+                * (pow((ridge + 1) * .5, 6) - .28)
+                * (.25 + .26 * noise(y, x, 8));
+        shade += .16 * noise(u, v * 5, 26) + .075 * noise(u, v * 9, 35);
+        shade += .055 * fine;
+        shade = round(shade * 8) / 8.;
+        int k = max(0, min(7, (int) shade));
+        pixels[i] = mix(palette[k], palette[k + 1], shade - k);
+      }
+    for (int i = 0; i < 3600; i++) {
+      int x = rng.nextInt(N), y = rng.nextInt(N);
+      int c = rng.nextBoolean() ? palette[8] : palette[0], r = between(1, 5);
+      tint(x, y, c, .16);
+      if (r >= 3) {
+        tint(x + 1, y, c, .15);
+        tint(x, y + 1, palette[0], .14);
+      }
+    }
+    System.arraycopy(pixels, 0, veil, 0, pixels.length);
+  }
+
+  // Irregular stone tops, overhangs, shadows and small fractures.
+  void stone(int x, int y, int r) {
+    int h = max(2, r * 5 / 8), depth = between(max(1, r / 4), max(1, r / 2));
+    int base = stage == 0 ? 0x346f76 : 0x465675;
+    int top = mix(base, stage == 0 ? 0xc9d499 : 0xb59787, .27 + rng.nextDouble() * .33);
+    int dark = stage == 0 ? 0x085470 : 0x20385b;
+    int lit = mix(top, 0xede7b3, .36);
+    ellipse(x + 3, y + depth + 3, r + 3, h, dark, .4);
+    int u = between(-r / 3, r / 3);
+    for (int d = depth; d >= 0; d--) {
+      int c = d == 0 ? top : mix(dark, base, .35);
+      polygon(
+          c, x - r, y + d - 1, x - r / 2, y + d - h, x + r / 2, y + d - h + 1, x + r, y + d + 1,
+          x + r / 2, y + d + h, x - r / 2 + u, y + d + h - 1);
+      if (d > 0) line(x - r, y + d - 1, x - r / 2 + u, y + d + h - 1, mix(base, top, .11));
+    }
+    line(x - r, y - 1, x - r / 2, y - h, lit);
+    line(x - r / 2, y - h, x + r / 3, y - h, lit);
+    line(x + r / 2, y + h, x + r / 2, y + h + depth - 1, dark);
+    polygon(
+        mix(top, base, .42),
+        x + r / 3,
+        y - h + 1,
+        x + r,
+        y + 1,
+        x + r / 2,
+        y + h,
+        x + u,
+        y + h - 1);
+    for (int i = 0; i < r; i++) {
+      int px = x + between(-r / 2, r / 2), py = y + between(-h / 2, h / 2);
+      rect(px, py, between(1, 3), 1, rng.nextBoolean() ? mix(top, base, .5) : lit);
+    }
+  }
+
+  void fan(int x, int y, int scale, int color) {
+    int dark = mix(color, 0x132744, .64), lit = mix(color, 0xffefbc, .72);
+    for (int j = -2; j <= 2; j++) {
+      int a = x, b = y;
+      int len = between(3, 5);
+      for (int k = 0; k < len; k++) {
+        int nx = a + j * scale + between(-1, 1), ny = b - between(2, 4) * scale;
+        line(a, b + 1, nx, ny + 1, dark);
+        line(a + 1, b, nx + 1, ny, dark);
+        line(a, b, nx, ny, k == 0 ? dark : color);
+        if (k > 0) {
+          int dx = between(2, 3) * scale * (k % 2 == 0 ? -1 : 1);
+          line(nx, ny + 1, nx + dx, ny - 1, dark);
+          line(nx, ny, nx + dx, ny - 2, color);
+          rect(nx + dx, ny - between(3, 4), scale, 3, color);
+          dot(nx + dx, ny - 4, lit);
+        }
+        a = nx;
+        b = ny;
+      }
+      rect(a, b, 2, 2, lit);
+    }
+  }
+
+  void kelp(int x, int y, int length) {
+    int base = stage == 0 ? 0x1a6965 : 0x204863;
+    int tip = stage == 0 ? 0xb8d662 : 0xbb9e83;
+    for (int j = -3; j <= 3; j++) {
+      int a = x + between(-3, 3), l = between(length / 2, length);
+      double phase = rng.nextDouble() * TAU;
+      for (int k = 0; k < l; k++) {
+        double f = k / (double) l;
+        int u = a + (int) round(2.3 * sin(phase + k * .45) + f * (j * 2 - 4));
+        int c = mix(base, tip, .67 * f + .12 * rng.nextDouble());
+        rect(u, y - k, k < l * .78 ? 3 : 2, 1, c);
+        dot(u + 1, y - k, mix(c, tip, .3));
+      }
+    }
+  }
+
+  void shelf(int x, int y, int r, int color) {
+    int dark = mix(color, 0x12344f, .72);
+    int light = mix(color, 0xffdfb1, .53);
+    for (int i = 0; i < 6; i++) {
+      int u = x + between(-r, r), v = y - i * r / 4 + between(-1, 1);
+      int radius = between(r / 2, r);
+      ellipse(u, v + 2, radius, 3, dark, 1);
+      ellipse(u, v, radius, 3, light, 1);
+      ellipse(u + 1, v, radius - 2, 2, color, 1);
+      for (int j = 0; j < 6; j++)
+        dot(u + between(-radius / 2, radius / 2), v + between(-1, 1), dark);
+    }
+  }
+
+  void mound(int x, int y, int r) {
+    int dark = stage == 0 ? 0x0a5872 : 0x0a2548;
+    for (int i = 0; i < 19; i++) {
+      int u = x + between(-r, r), v = y + between(-r / 3, r / 3);
+      ellipse(u + 3, v + 4, r / 3, r / 5, dark, .17);
+    }
+    for (int i = 0; i < r; i++) {
+      int a = x + between(-r * 3 / 2, r * 3 / 2), b = y + between(-r / 2, r / 2);
+      rect(a, b, between(1, 4), 2, dark);
+      rect(a, b - 1, 2, 1, palette[6]);
+    }
+    for (int i = 0; i < r / 3; i++) {
+      int a = x + between(-r, r), b = y - r / 3 + i * 2;
+      stone(a, b, between(4, 13));
+      if (i % 2 == 0) kelp(a, b - 2, between(8, 19));
+      if (i % 4 == 1) fan(a, b, 1, stage == 0 ? 0xf07869 : 0xc28b93);
+      if (i % 4 == 3) shelf(a, b - 3, between(5, 9), i % 8 == 3 ? 0xcfa277 : 0xa67696);
+    }
+  }
+
+  // Broken keel. Work in the hull's local coordinates and rotate at the pixel level.
+  int keelX, keelY;
+  double keelCos, keelSin;
+
+  int hullX(int a, int b) {
+    return keelX + (int) round(a * keelCos - b * keelSin);
+  }
+
+  int hullY(int a, int b) {
+    return keelY + (int) round(a * keelSin + b * keelCos);
+  }
+
+  void plank(int a, int b, int c, int d, int color) {
+    line(hullX(a, b), hullY(a, b), hullX(c, d), hullY(c, d), color);
+  }
+
+  void ruin(int x, int y, double angle) {
+    keelX = x;
+    keelY = y;
+    keelCos = cos(angle);
+    keelSin = sin(angle);
+    int dark = 0x171e3e, wood = 0x95694e, edge = 0xdaab70;
+    for (int a = -60; a <= 60; a += 3) {
+      int beam = (int) (19 * sqrt(1 - square(a / 62.)));
+      ellipse(hullX(a, 0) + 4, hullY(a, 0) + 7, beam + 3, beam + 1, dark, .11);
+    }
+    for (int b = -16; b <= 16; b++) {
+      int len = (int) (55 * sqrt(1 - square(b / 17.)));
+      int c = b % 5 == 0 ? 0x463b47 : b % 5 == 1 ? 0xa78365 : 0x795751;
+      int stop = between(-6, 6) + b / 3;
+      plank(-len, b, stop - 8, b, c);
+      plank(stop + 3, b, len, b, c);
+    }
+    for (int j : new int[] {-1, 1}) {
+      for (int a = -54; a < 54; a++) {
+        if (a >= -12 && a <= 3) continue;
+        int b = j * (int) round(18 * sqrt(1 - square(a / 55.)));
+        plank(a, b + 3, a, b - 1, dark);
+        plank(a, b + 2, a, b, wood);
+        dot(hullX(a, b), hullY(a, b), edge);
+      }
+    }
+    for (int a = -45; a <= 45; a += 7) {
+      int len = (int) (16 * sqrt(1 - square(a / 58.)));
+      for (int j : new int[] {-1, 1}) {
+        int stop = (a > -18 && a < 9 ? between(4, 10) : 1) * j;
+        plank(a, j * len, a, stop, dark);
+        plank(a + 1, j * len, a + 1, stop, wood);
+        plank(a + 2, j * len, a + 2, stop, 0xd3a370);
+        if (a < 30 && a > -39) {
+          int u = hullX(a, j * len), v = hullY(a, j * len);
+          line(u, v, u + 2, v - 6, dark);
+          line(u + 1, v, u + 3, v - 6, wood);
+          rect(u + 1, v - 6, 2, 2, edge);
+        }
+      }
+    }
+    for (int j = 0; j < 7; j++) {
+      int len = 12 - j / 3;
+      plank(-45 + j, -len, -45 + j, len, j % 3 == 0 ? edge : wood);
+    }
+    for (int w = -1; w < 3; w++) plank(20, w, 65, 27 + w, w < 0 ? edge : w == 2 ? dark : wood);
+    plank(42, 25, 53, 4, dark);
+    plank(41, 25, 52, 4, edge);
+    plank(51, 6, 23, -12, dark);
+    for (int i = 0; i < 35; i++) {
+      int a = between(-54, 51), b = between(-37, 39);
+      if (abs(b) < 19) continue;
+      plank(a, b, a + between(2, 12), b + between(-4, 4), wood);
+    }
+    kelp(hullX(-17, 14), hullY(-17, 14), 14);
+    kelp(hullX(37, -8), hullY(37, -8), 12);
+    fan(hullX(-33, 8), hullY(-33, 8), 1, 0xad847f);
+  }
+
+  // A cluster of basalt columns. Tops are hexagonal, walls descend toward the trench.
+  void column(int x, int y, int r, int drop) {
+    int h = max(2, r / 2), m = r / 2;
+    int top = mix(0x16516c, 0x517c91, rng.nextDouble());
+    int edge = mix(top, 0x84c7b9, .42);
+    int shadow = 0x0a142f, face = 0x112646;
+    polygon(shadow, x - r, y, x + r, y, x + r, y + drop, x, y + drop + h, x - r, y + drop);
+    polygon(face, x - r, y, x - m, y + h, x - m, y + h + drop, x - r, y + drop);
+    rect(x - m, y, 2 * m, drop + h, mix(face, top, .18));
+    line(x - m, y, x - m, y + h + drop, mix(face, top, .29));
+    line(x + m, y + h, x + m, y + h + drop, shadow);
+    polygon(top, x - r, y, x - m, y - h, x + m, y - h, x + r, y, x + m, y + h, x - m, y + h);
+    line(x - r, y, x - m, y - h, edge);
+    line(x - m, y - h, x + m, y - h, edge);
+    line(x - r, y, x - m, y + h, mix(top, edge, .3));
+    for (int i = 0; i < r / 2; i++) dot(x + between(-m, m), y + between(-h + 1, h - 1), edge);
+  }
+
+  void basalt(int x, int y, int n) {
+    ellipse(x + 5, y + 17, 12 * n + 10, 6 * n + 9, 0x04172c, .26);
+    for (int i = 0; i < 34; i++) {
+      int u = x + between(-16 * n, 16 * n), v = y + between(-n * 9, n * 9);
+      int r = between(4, 12);
+      ellipse(u + 3, v + 6, r, 3 + r / 2, 0x061533, .19);
+      if (i % 3 == 1) column(u, v, r / 2, between(2, 6));
+    }
+    for (int row = -n; row <= n; row++) {
+      int count = max(1, n - abs(row));
+      for (int a = -count; a <= count; a++) {
+        int r = between(6, 11), drop = between(6, 17) + (row < 0 ? 8 : 0);
+        int u = x + a * 15 + (row % 2) * 7 + between(-1, 1);
+        int v = y + row * 11 - drop + between(-2, 2);
+        column(u, v, r, drop);
+        if (a == count || a == -count) {
+          int k = a > 0 ? 1 : -1;
+          for (int j = 0; j < 9; j++) {
+            int xx = u + k * between(8, 22), yy = v + between(-3, 13);
+            rect(xx, yy, 2, 2, 0x08597b);
+            dot(xx, yy, 0x5199a4);
+          }
+        }
+      }
+    }
+  }
+
+  void fissure(int x, int y, int width) {
+    int prev = 0;
+    for (int i = 0; i < width; i++) {
+      double phase = i * PI / width;
+      int dy = between(-1, 1) + (int) (sin(i * .17) * 3 + 6 * sin(i * .081) - i * .4);
+      double d = sin(phase);
+      int r = (int) (22 * d);
+      for (int j = -r; j <= r; j++)
+        tint(x + i, y + j + dy, 0x00abb1, d * (1 - abs(j / (r + .5))) * .55);
+      if (i > 0) {
+        tint(x + i, y + dy + 1, 0x69cad5, .4);
+        line(x + i - 1, y + prev, x + i, y + dy, mix(0x1499a8, 0x85e0cf, .4 + .6 * d));
+        if (i % 11 == 0) line(x + i, y + dy, x + i + 2, y + dy - 3, 0x398e9f);
+      }
+      prev = dy;
+    }
+  }
+
+  void wisps(int x, int y, int r) {
+    for (int i = 0; i < r; i++) {
+      int u = x + between(-r, r), v = y + between(-r / 3, r / 3);
+      int h = between(3, 10);
+      ellipse(u, v + 1, h, 2, 0x0e4460, .4);
+      if (i % 7 == 0) kelp(u, v, h + 2);
+      else {
+        int c = stage == 0 ? 0x379e79 : 0x3f6271;
+        line(u, v, u - 2, v - h, c);
+        line(u + 1, v, u, v - h + 1, mix(c, 0xb9d084, .34));
+        dot(u - 2, v - h, 0xa2c374);
+      }
+    }
+  }
+
+  void shells(int x, int y) {
+    for (int i = 0; i < 22; i++) {
+      int u = x + between(-38, 38), v = y + between(-15, 15);
+      int c = stage == 0 ? 0x72afb1 : 0x9f8b83;
+      tint(u, v, 0x375367, .55);
+      tint(u + 1, v, 0x375367, .5);
+      rect(u - 1, v - 1, 2, 1, c);
+    }
+    int c = 0xff9d65;
+    for (int i = 0; i < 5; i++) {
+      int a = (int) round(cos(i * TAU / 5) * 5), b = (int) round(sin(i * TAU / 5) * 4);
+      line(x + 1, y + 2, x + a + 1, y + b + 2, 0x294451);
+      line(x, y, x + a, y + b, c);
+      line(x + 1, y, x + 1 + a, y + b, c);
+    }
+    rect(x - 1, y - 1, 3, 2, 0xfcc087);
+  }
+
+  void vents(int x, int y) {
+    for (int i = 0; i < 26; i++) {
+      int a = x + between(-17, 17), b = y + between(-12, 11);
+      int r = between(1, 3);
+      ellipse(a, b - 1, r, r, 0x135d72, .9);
+      ellipse(a, b - r, r, r - 1, 0x3e9da9, .65);
+      dot(a - 1, b - r, 0x81d2c8);
+    }
+  }
+
+  void anchor(int x, int y) {
+    int dark = 0x192943, brass = 0xbd8a5c;
+    for (int k = 0; k < 2; k++) {
+      int u = x + k, v = y - 2 * k;
+      int c = k == 0 ? dark : brass;
+      ellipse(u, v, 3, 3, c, 1);
+      ellipse(u, v, 1, 1, dark, 1);
+      for (int i = -1; i <= 1; i++) {
+        line(u + i, v + 2, u - 5 + i, v + 18, c);
+        line(u - 9, v + 4 + i, u + 6, v + 8 + i, c);
+        line(u - 14, v + 10 + i, u - 5, v + 18 + i, c);
+        line(u - 5, v + 18 + i, u + 8, v + 16 + i, c);
+      }
+      polygon(c, u - 16, v + 7, u - 9, v + 10, u - 15, v + 14);
+      polygon(c, u + 9, v + 13, u + 9, v + 19, u + 3, v + 16);
+    }
+    for (int i = 0; i < 10; i++) {
+      int u = x - i * 3, v = y - (int) round(4 * sin(i * .5) + i * 1.9);
+      ellipse(u, v, 2, 1, 0x68495b, 1);
+      dot(u, v, 0xce9762);
+    }
+  }
+
+  void chart() {
+    // Co-ordinates ±315, ±177 are the default landscape view, centred on the tile seam.
+    if (stage == 0) {
+      mound(-212, -72, 46);
+      mound(-166, -40, 26);
+      mound(174, 83, 36);
+      mound(222, 108, 22);
+      mound(222, -103, 27);
+      mound(-108, 138, 19);
+      wisps(-126, -74, 19);
+      wisps(-125, 104, 16);
+      wisps(119, 79, 19);
+      wisps(139, -103, 23);
+      wisps(-282, 28, 15);
+      wisps(264, 8, 22);
+      shells(191, 34);
+      shells(-166, 96);
+      shells(97, -119);
+      fan(-211, -69, 2, 0xff866c);
+      kelp(-230, -61, 23);
+      fan(203, 102, 1, 0xeda769);
+      kelp(162, 93, 22);
+    } else if (stage == 1) {
+      mound(-224, 58, 39);
+      mound(169, -86, 46);
+      mound(218, -47, 20);
+      mound(95, 127, 29);
+      ruin(-144, -46, -.58);
+      anchor(-125, 8);
+      fan(148, -84, 2, 0xb88f76);
+      kelp(-228, 63, 23);
+      wisps(-216, -14, 18);
+      wisps(132, 73, 23);
+      wisps(243, -21, 17);
+      wisps(-120, 130, 21);
+      shells(88, -97);
+      shells(162, 98);
+    } else {
+      basalt(-224, 45, 3);
+      basalt(-177, 6, 2);
+      basalt(-139, -20, 1);
+      basalt(136, 94, 2);
+      basalt(184, 72, 3);
+      basalt(220, 23, 1);
+      basalt(112, -130, 2);
+      basalt(158, -132, 1);
+      fissure(128, 130, 98);
+      fissure(-247, 86, 92);
+      vents(-143, -9);
+      vents(195, 90);
+      vents(107, -116);
+    }
+    for (int j = 0; j < 36; j++) {
+      int x = between(-512, 511), y = between(-512, 511);
+      if (abs(x) < 437 && abs(y) < 255) continue;
+      if (stage == 2) basalt(x, y, between(1, 3));
+      else {
+        mound(x, y, between(13, 40));
+        if (stage == 1 && abs(y) > 270 && j % 10 == 0) ruin(x + 68, y, rng.nextDouble() * TAU);
+      }
+    }
+  }
+
+  static double fract(double x) {
+    return x - floor(x);
+  }
+
+  static double hash(int x, int y) {
+    int h = (x * 196613 + y * 93263) ^ 0x53f20c42;
+    h = (h ^ (h >>> 16)) * 0x45d9f3b;
+    h = (h ^ (h >>> 16)) * 0x45d9f3b;
+    return (h & 0xffffff) / 16777215.;
+  }
+
+  // Distinct caustic ribbons refracted over the sand and plant sprites.
+  double lace(double x, double y) {
+    int n = 26;
+    double u = x * n / N, v = y * n / N;
+    int ix = (int) floor(u), iy = (int) floor(v);
+    double d1 = 10, d2 = 10;
+    for (int a = ix - 1; a <= ix + 1; a++)
+      for (int b = iy - 1; b <= iy + 1; b++) {
+        int i = Math.floorMod(a, n), j = Math.floorMod(b, n);
+        double d =
+            square(u - a - .13 - .74 * hash(i, j)) + square(v - b - .13 - .74 * hash(j, i + 64));
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+        } else if (d < d2) d2 = d;
+      }
+    return max(0, 1 - (sqrt(d2) - sqrt(d1)) * 11);
+  }
+
+  void finish() {
+    for (int y = 0; y < N; y++)
+      for (int x = 0; x < N; x++) {
+        int i = index(x, y);
+        double depth = depths[i];
+        double cover = stage == 0 ? .65 : stage == 1 ? .55 : .50;
+        int c = mix(veil[i], pixels[i], cover * (.83 + .22 * depth));
+        if (stage < 2) {
+          double ray = sin(TAU * (x + 2 * y) / N + noise(x, y, 5)) * .5 + .5;
+          double spark = sin(TAU * (4 * x + 7 * y) / N + .3 * noise(y, x, 11)) * .5 + .5;
+          double light = .13 * pow(ray, 4) * pow(spark, 4) * mask(depth * 2 - .4);
+          c = mix(c, stage == 0 ? 0xc5ffed : 0xffc27a, round(light * 32) / 32.);
+        }
+        double dx = x + noise(x, y, 12) * 51 + noise(y, x, 34) * 10;
+        double dy = y + noise(y, x, 15) * 55 + noise(x, y, 29) * 9;
+        double edge = lace(dx, dy) * mask(.66 + noise(x, y, 12) * 1.9);
+        double k = edge * (.48 + noise(y, x, 9)) * (.095 + mask((depth - .3) * 2.2) * .27);
+        k *= stage == 0 ? .91 : stage == 1 ? .69 : .43;
+        pixels[i] = mix(c, stage == 0 ? 0xcbfff2 : 0xb5eaea, round(k * 32) / 32.);
+      }
+    // Broken surface reflections follow the wind rather than fixed rows of noise.
+    for (int i = 0; i < 1480; i++) {
+      int x = rng.nextInt(N), y = rng.nextInt(N);
+      double f = abs(noise(x, y, 6)) * .47 + .02;
+      int c = stage == 0 ? 0xceffec : stage == 1 ? 0xe2caaa : 0xa1cadd;
+      int size = between(3, 14);
+      for (int j = 0; j < size; j++) {
+        int v = y - j / 7;
+        tint(x + j, v, c, f);
+        if (j > size / 3 && j < 2 * size / 3) tint(x + j, v + 1, c, f * .6);
+      }
+      if (i % 4 == 0) for (int j = 0; j < size / 3; j++) tint(x + j - 2, y + 4, c, f * .82);
+    }
+  }
+
+  void save(File dir) throws Exception {
+    floorTile();
+    chart();
+    finish();
+    ImageIO.write(image, "png", new File(dir, "ocean" + stage + ".png"));
+  }
+
+  public static void main(String[] args) throws Exception {
+    File out = new File(args.length == 0 ? "app/src/main/assets" : args[0]);
+    for (int i = 0; i < 3; i++) new Seabed(i).save(out);
+  }
+}

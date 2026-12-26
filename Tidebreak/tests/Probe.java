@@ -16,14 +16,21 @@ class Probe {
     Battle b = g.battle;
     if (b.ended) return;
     Battle.Body n = b.nearest();
-    if (steer) {
+    if (b.mission == Mission.RESCUE && steer) {
+      Battle.Body goal = b.boats.isEmpty() ? b.harbor : b.boats.get(0);
+      double a = b.player.bearing(goal);
+      if (g.stick == -1) g.down(1, 110, g.h - 105);
+      g.move(1, 110 + 60 * cos(a), g.h - 105 + 60 * sin(a));
+      if (n == null) return;
+    } else if (steer && n != null) {
       double d = b.player.range(n);
       double a = b.player.bearing(n) - (d > 315 ? .55 : d < 135 ? 1.92 : 1.48);
       if (g.stick == -1) g.down(1, 110, g.h - 105);
       g.move(1, 110 + 60 * cos(a), g.h - 105 + 60 * sin(a));
     }
+    if (n == null) return;
     double a = angle(b, n) + error;
-    if (g.trigger == -1 && b.player.cd < .24) g.down(2, g.w - 110, g.h - 105);
+    if (g.trigger == -1 && b.player.cd < 1.65) g.down(2, g.w - 110, g.h - 105);
     if (g.trigger != -1) {
       g.move(2, g.w - 110 + 60 * cos(a), g.h - 105 + 60 * sin(a));
       if (b.focus >= min(charge, Battle.FOCUS_TIME) && b.player.cd == 0) g.up(2);
@@ -42,7 +49,7 @@ class Probe {
           Battle b = g.battle = new Battle(level, id -> {}, r);
           while (!b.ended && b.time < 100) {
             double error = mode < 2 ? 0 : r.nextGaussian() * (mode == 2 ? .09 : .055);
-            pilot(g, error, mode == 4 ? .05 : mode == 3 ? .58 : 1, mode != 0);
+            pilot(g, error, mode == 4 ? .45 : mode == 3 ? 1.25 : Battle.FOCUS_TIME, mode != 0);
             g.tick(.1);
           }
           if (b.ended && b.player.hp > 0) won++;
@@ -52,8 +59,14 @@ class Probe {
           salvos += b.salvos;
         }
         System.out.printf(
-            "L%d mode%d  %d/20 wins, avg %.1fs, hp %d, accuracy %d%%%n",
-            level + 1, mode, won, time / 20, hp / 20, hits * 20 / salvos);
+            "L%d mode%d  %d/20 wins, avg %.1fs, hp %d, accuracy %d%%, %.1f salvos%n",
+            level + 1,
+            mode,
+            won,
+            time / 20,
+            hp / 20,
+            hits * 100 / max(1, Battle.SHELLS * salvos),
+            salvos / 20.);
       }
   }
 }

@@ -13,7 +13,7 @@ import javax.sound.sampled.*;
 import javax.swing.*;
 
 public final class Desktop extends JPanel implements Surface {
-  final BufferedImage[] art = new BufferedImage[9];
+  final BufferedImage[] art = new BufferedImage[11];
   final Clip[] clips = new Clip[10];
   final Game game;
   final Renderer renderer;
@@ -28,7 +28,8 @@ public final class Desktop extends JPanel implements Surface {
 
   Desktop() throws Exception {
     String[] names = {
-      "fleet", "ocean0", "ocean1", "ocean2", "coast", "swell", "ray", "light", "glow"
+      "fleet", "ocean0", "ocean1", "ocean2", "coast", "swell", "ray", "light", "glow", "rescue",
+      "impact"
     };
     for (int i = 0; i < art.length; i++)
       art[i] = ImageIO.read(getClass().getResource("/" + names[i] + ".png"));
@@ -107,7 +108,7 @@ public final class Desktop extends JPanel implements Surface {
 
   static final class Save implements Game.Store {
     final Properties data = new Properties();
-    final File save = new File("captain-v2.properties");
+    final File save = new File("captain-v3.properties");
 
     Save() {
       if (save.isFile())

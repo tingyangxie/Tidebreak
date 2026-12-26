@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
     final Paint pixels = new Paint();
     final Rect source = new Rect();
     final RectF dest = new RectF();
-    final Bitmap[] art = new Bitmap[9];
+    final Bitmap[] art = new Bitmap[11];
     final int[] fx = new int[10];
     final SoundPool pool;
     final Game game;
@@ -110,7 +110,8 @@ public final class MainActivity extends Activity {
                       .build())
               .build();
       String[] names = {
-        "fleet", "ocean0", "ocean1", "ocean2", "coast", "swell", "ray", "light", "glow"
+        "fleet", "ocean0", "ocean1", "ocean2", "coast", "swell", "ray", "light", "glow", "rescue",
+        "impact"
       };
       try {
         for (int i = 0; i < names.length; i++) {

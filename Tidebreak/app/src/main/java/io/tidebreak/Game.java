@@ -23,11 +23,11 @@ final class Game {
 
   final Store store;
   Battle.Audio audio;
-  final int[] stars = new int[3], best = new int[3];
+  final int[] stars = new int[Mission.ALL.length], best = new int[Mission.ALL.length];
   Page page = Page.HOME, backPage = Page.HOME;
   Battle battle;
   int w = 960, h = 540, chapter, unlocked, lesson, stick = -1, trigger = -1;
-  boolean sound, autoStart, desktop;
+  boolean sound, autoStart, desktop, calm;
   double aimX, aimY, mouseX, mouseY, enteredAt, stickStart, lastTap = -1;
   boolean movedStick;
   double centerTime = -1;
@@ -39,11 +39,12 @@ final class Game {
     this.store = store;
     this.audio = audio;
     sound = store.read("sound", 1) == 1;
+    calm = store.read("calm", 1) == 1;
     unlocked = 0;
-    for (int i = 0; i < 3; i++) {
-      stars[i] = store.read("stars" + i, 0);
-      best[i] = store.read("best" + i, 0);
-      if (stars[i] > 0) unlocked = min(2, i + 1);
+    for (int i = 0; i < stars.length; i++) {
+      stars[i] = store.read("v3-stars" + i, 0);
+      best[i] = store.read("v3-best" + i, 0);
+      if (stars[i] > 0) unlocked = min(stars.length - 1, i + 1);
     }
   }
 
@@ -117,7 +118,10 @@ final class Game {
       battle.fade(seconds);
       finishDelay += seconds;
       if (finishDelay >= .76)
-        show(battle.player.hp <= 0 ? Page.LOST : chapter == 2 ? Page.COMPLETE : Page.WON);
+        show(
+            battle.player.hp <= 0
+                ? Page.LOST
+                : chapter == stars.length - 1 ? Page.COMPLETE : Page.WON);
       return;
     }
     accumulator += seconds;
@@ -126,15 +130,16 @@ final class Game {
         centerTime += Battle.STEP;
         if (centerTime >= .1) battle.cancelAim();
       }
+      if (desktop && trigger == MOUSE) pointer(mouseX, mouseY);
       battle.step(dx, dy);
       accumulator -= Battle.STEP;
       if (battle.ended && battle.player.hp > 0) {
         int t = (int) ceil(battle.time);
         stars[chapter] = max(battle.stars(), stars[chapter]);
         if (best[chapter] == 0 || best[chapter] > t) best[chapter] = t;
-        store.write("stars" + chapter, stars[chapter]);
-        store.write("best" + chapter, best[chapter]);
-        unlocked = max(unlocked, min(2, chapter + 1));
+        store.write("v3-stars" + chapter, stars[chapter]);
+        store.write("v3-best" + chapter, best[chapter]);
+        unlocked = max(unlocked, min(stars.length - 1, chapter + 1));
       }
     }
   }
@@ -145,6 +150,12 @@ final class Game {
 
   void down(int id, double x, double y) {
     double cx = w * .5, cy = h * .5;
+    if ((page == Page.HOME || page == Page.PAUSED) && hit(x, y, w - 165, 43, 136, 56)) {
+      calm = !calm;
+      store.write("calm", calm ? 1 : 0);
+      play(Battle.CLICK);
+      return;
+    }
     if (page == Page.PLAY) {
       if (battle.ended) return;
       if (hit(x, y, w - 50, 42, 84, 76)) {
@@ -175,7 +186,7 @@ final class Game {
           store.write("sound", sound ? 1 : 0);
           play(Battle.CLICK);
         } else if (hit(x, y, w * .27, cy + 46, 282, 60)) {
-          if (store.read("learnedV2", 0) == 0) guide(true);
+          if (store.read("learnedV3", 0) == 0) guide(true);
           else show(Page.CHART);
         } else if (hit(x, y, w * .27, cy + 118, 282, 54)) guide(false);
         break;
@@ -197,7 +208,7 @@ final class Game {
             lesson++;
             play(Battle.CLICK);
           } else {
-            store.write("learnedV2", 1);
+            store.write("learnedV3", 1);
             if (autoStart) start(0);
             else back();
           }
@@ -244,7 +255,7 @@ final class Game {
     mouseX = x;
     mouseY = y;
     if (trigger != MOUSE || page != Page.PLAY) return;
-    aimVector(x - w * .5, y - h * .5);
+    aimVector(x - w * .5 - battle.player.x, y - h * .5 - battle.player.y);
   }
 
   void aimVector(double a, double b) {
