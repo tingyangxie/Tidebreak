@@ -2,8 +2,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build/art app/src/main/assets app/src/main/res/drawable-nodpi
-javac -encoding UTF-8 -d build/art art/FleetArt.java art/Seabed.java art/Harbor.java art/Artwork.java
-for source in FleetArt Seabed Harbor Artwork; do
+javac -encoding UTF-8 -d build/art art/FleetArt.java art/Seabed.java art/Harbor.java art/Artwork.java art/Relics.java
+for source in FleetArt Seabed Harbor Artwork Relics; do
     java -Djava.awt.headless=true -cp build/art "$source"
 done
 python3 art/effects.py

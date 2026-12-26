@@ -57,7 +57,11 @@ class Regression {
     g.tick(.05);
     g.move(3, w - 165, h - 105);
     check(
-        g.battle.focus > .1 && cos(g.battle.direction) < -.99,
+        g.battle.focus > .1 && cos(g.battle.direction) > .99,
+        "smoothing avoids a full-screen snap");
+    for (int frame = 0; frame < 21; frame++) g.tick(Battle.STEP);
+    check(
+        g.battle.focus > .4 && cos(g.battle.direction) < -.99,
         "crossing hub preserves accumulated aim");
     g.move(3, w - 110, h - 105);
     g.up(3);
@@ -225,6 +229,56 @@ class Regression {
     check(storm.ended && storm.player.hp > 0 && storm.enemies.size() == 2, "can bypass guards");
   }
 
+  static void night() {
+    Memory store = new Memory();
+    Game g = new Game(store, id -> {});
+    tap(g, g.w * .27 - 84, g.h / 2. + 118);
+    check(g.page == Game.Page.GUIDE && g.lesson == Game.NIGHT, "salvage guide");
+    tap(g, g.w / 2. + 216, g.h / 2. + 149);
+    check(
+        g.page == Game.Page.PLAY && g.night() && g.battle.enemies.isEmpty(),
+        "salvage from a fresh profile");
+    tap(g, g.w - 100, g.h - 72);
+    check(g.battle.dash > 0 && g.battle.salvos == 0, "night boost");
+    g.pause();
+    tap(g, g.w / 2., g.h / 2. + 24);
+    check(g.lesson == Game.NIGHT, "night pause has a relevant manual");
+    tap(g, g.w / 2. + 216, g.h / 2. + 149);
+    check(g.page == Game.Page.PAUSED, "night guide returns to pause");
+    g.back();
+    Battle b = g.battle;
+    for (int k = 0; k < 100; k++) g.tick(.1);
+    check(!b.ended && b.swell.id == 0 && b.player.hp == 100, "safe night voyage");
+    for (Dive.Site site : b.dive.sites) {
+      b.player.x = site.x;
+      b.player.y = site.y;
+      b.player.speed = 95;
+      g.tick(.1);
+      check(!site.recovered && site.progress == 0, "passing does not collect treasure");
+      for (int j = 0; j < 6; j++) g.tick(.1);
+      check(site.progress > 0 && !site.recovered, "visible winch delay");
+      b.player.x = 0;
+      b.player.y = 0;
+      for (int j = 0; j < 8; j++) g.tick(.1);
+      check(site.progress == 0, "leaving search circle releases winch");
+      b.player.x = site.x;
+      b.player.y = site.y;
+      for (int j = 0; j < 14; j++) g.tick(.1);
+      check(site.recovered && !b.ended, "return required");
+    }
+    b.player.x = b.harbor.x;
+    b.player.y = b.harbor.y;
+    for (int i = 0; i < 20; i++) g.tick(.1);
+    check(g.page == Game.Page.WON && g.dives == 1, "night results only once");
+    Game saved = new Game(store, id -> {});
+    check(saved.dives == 1 && saved.unlocked == 0 && saved.stars[0] == 0, "separate night record");
+    tap(g, g.w / 2. + 126, g.h / 2. + 142);
+    check(g.page == Game.Page.PLAY && g.battle.dive.collected == 0, "new relic set");
+    g.pause();
+    tap(g, g.w / 2., g.h / 2. + 152);
+    check(g.page == Game.Page.HOME, "exit expedition");
+  }
+
   static void keyboard() {
     Game g = new Game(new Memory(), i -> {});
     g.desktop = true;
@@ -261,6 +315,7 @@ class Regression {
     menu(1170, 540);
     aim();
     gunnery();
+    night();
     missions();
     keyboard();
     System.out.println(checks + " gameplay checks passed.");

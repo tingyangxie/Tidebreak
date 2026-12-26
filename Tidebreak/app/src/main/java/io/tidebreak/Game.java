@@ -23,11 +23,23 @@ final class Game {
 
   final Store store;
   Battle.Audio audio;
-  final int[] stars = new int[Mission.ALL.length], best = new int[Mission.ALL.length];
+  final int[] stars = new int[Mission.CAMPAIGN_SIZE], best = new int[Mission.CAMPAIGN_SIZE];
   Page page = Page.HOME, backPage = Page.HOME;
   Battle battle;
   int w = 960, h = 540, chapter, unlocked, lesson, stick = -1, trigger = -1;
   boolean sound, autoStart, desktop, calm;
+  int dives;
+  static final int NIGHT = Mission.SALVAGE.ordinal();
+
+  // The optional unscored voyage is kept independent from campaign progression.
+  boolean night() {
+    return chapter == NIGHT;
+  }
+
+  double boostX() {
+    return desktop ? 73 : night() ? w - 100 : w - 243;
+  }
+
   double aimX, aimY, mouseX, mouseY, enteredAt, stickStart, lastTap = -1;
   boolean movedStick;
   double centerTime = -1;
@@ -41,6 +53,7 @@ final class Game {
     sound = store.read("sound", 1) == 1;
     calm = store.read("calm", 1) == 1;
     unlocked = 0;
+    dives = store.read("v3-dives", 0);
     for (int i = 0; i < stars.length; i++) {
       stars[i] = store.read("v3-stars" + i, 0);
       best[i] = store.read("v3-best" + i, 0);
@@ -71,7 +84,7 @@ final class Game {
   void guide(boolean start) {
     autoStart = start;
     backPage = page;
-    lesson = 0;
+    lesson = page == Page.PAUSED && night() ? NIGHT : 0;
     show(Page.GUIDE);
   }
 
@@ -103,7 +116,7 @@ final class Game {
       case LOST:
       case WON:
       case COMPLETE:
-        show(Page.CHART);
+        show(night() ? Page.HOME : Page.CHART);
         break;
       default:
         show(Page.HOME);
@@ -131,9 +144,18 @@ final class Game {
         if (centerTime >= .1) battle.cancelAim();
       }
       if (desktop && trigger == MOUSE) pointer(mouseX, mouseY);
+      if (!desktop && trigger != -1 && battle.aiming && centerTime < 0) {
+        // Limit abrupt thumb reversals to a third of a second. Fine corrections track directly.
+        double goal = atan2(aimY, aimX);
+        battle.aim(Battle.turn(battle.direction, goal, 3 * PI * Battle.STEP));
+      }
       battle.step(dx, dy);
       accumulator -= Battle.STEP;
       if (battle.ended && battle.player.hp > 0) {
+        if (night()) {
+          store.write("v3-dives", ++dives);
+          return;
+        }
         int t = (int) ceil(battle.time);
         stars[chapter] = max(battle.stars(), stars[chapter]);
         if (best[chapter] == 0 || best[chapter] > t) best[chapter] = t;
@@ -161,13 +183,13 @@ final class Game {
       if (hit(x, y, w - 50, 42, 84, 76)) {
         pause();
         play(Battle.CLICK);
-      } else if (desktop) {
-        if (trigger == -1) {
+      } else if (hypot(x - boostX(), y - (h - 72)) <= 46) battle.boost();
+      else if (desktop) {
+        if (!night() && trigger == -1) {
           trigger = MOUSE;
           pointer(x, y);
         }
-      } else if (hypot(x - (w - 243), y - (h - 72)) <= 49) battle.boost();
-      else if (hypot(x - (w - 110), y - (h - 105)) <= 108 && trigger == -1) {
+      } else if (!night() && hypot(x - (w - 110), y - (h - 105)) <= 108 && trigger == -1) {
         trigger = id;
         move(id, x, y);
       } else if (x < cx && stick == -1) {
@@ -185,10 +207,13 @@ final class Game {
           sound = !sound;
           store.write("sound", sound ? 1 : 0);
           play(Battle.CLICK);
-        } else if (hit(x, y, w * .27, cy + 46, 282, 60)) {
+        } else if (hit(x, y, w * .27, cy + 46, 320, 60)) {
           if (store.read("learnedV3", 0) == 0) guide(true);
           else show(Page.CHART);
-        } else if (hit(x, y, w * .27, cy + 118, 282, 54)) guide(false);
+        } else if (hit(x, y, w * .27 - 84, cy + 118, 152, 54)) {
+          guide(true);
+          lesson = NIGHT;
+        } else if (hit(x, y, w * .27 + 84, cy + 118, 152, 54)) guide(false);
         break;
       case CHART:
         if (hit(x, y, 64, 45, 100, 62)) back();
@@ -200,11 +225,14 @@ final class Game {
       case GUIDE:
         if (hit(x, y, cx + 324, cy - 174, 66, 62)) back();
         else if (hit(x, y, cx - 220, cy + 149, 166, 54)) {
-          if (lesson == 0) back();
+          if (lesson == 0 || lesson == NIGHT) back();
           else lesson--;
           play(Battle.CLICK);
         } else if (hit(x, y, cx + 216, cy + 149, 180, 54)) {
-          if (lesson < 2) {
+          if (lesson == NIGHT) {
+            if (autoStart) start(NIGHT);
+            else back();
+          } else if (lesson < 2) {
             lesson++;
             play(Battle.CLICK);
           } else {
@@ -218,15 +246,15 @@ final class Game {
         if (hit(x, y, cx, cy - 40, 258, 52)) show(Page.PLAY);
         else if (hit(x, y, cx, cy + 24, 258, 52)) guide(false);
         else if (hit(x, y, cx, cy + 88, 258, 52)) start(chapter);
-        else if (hit(x, y, cx, cy + 152, 258, 52)) show(Page.CHART);
+        else if (hit(x, y, cx, cy + 152, 258, 52)) show(night() ? Page.HOME : Page.CHART);
         break;
       case LOST:
       case WON:
       case COMPLETE:
-        if (hit(x, y, cx - 126, cy + 142, 222, 54)) show(Page.CHART);
+        if (hit(x, y, cx - 126, cy + 142, 222, 54)) show(night() ? Page.HOME : Page.CHART);
         else if (hit(x, y, cx + 126, cy + 142, 222, 54)) {
           if (page == Page.COMPLETE) show(Page.HOME);
-          else start(page == Page.LOST ? chapter : chapter + 1);
+          else start(page == Page.LOST || night() ? chapter : chapter + 1);
         }
         break;
     }
@@ -270,7 +298,9 @@ final class Game {
     centerTime = -1;
     aimX = a / max(59, length);
     aimY = b / max(59, length);
-    battle.aim(atan2(b, a));
+    double target = atan2(b, a);
+    if (desktop || !battle.aiming || abs(Battle.wrap(target - battle.direction)) < .07)
+      battle.aim(target);
   }
 
   void cancelShot() {

@@ -30,6 +30,8 @@ final class Battle {
   static final double MIN_DRAW = .36;
   static final int SHELLS = 3;
   final Mission mission;
+  Dive dive;
+  final ArrayList<Body> towed = new ArrayList<>();
   final Lagoon lagoon;
   final ArrayList<Body> boats = new ArrayList<>();
   final Body harbor = new Body(-10, 158, 0, 4, 1);
@@ -231,7 +233,7 @@ final class Battle {
   }
 
   void aim(double angle) {
-    if (ended) return;
+    if (ended || dive != null) return;
     aiming = true;
     direction = wrap(angle);
   }
@@ -379,7 +381,7 @@ final class Battle {
     waveNotice = max(0, waveNotice - STEP);
     dry = max(0, dry - STEP);
     int beforeWave = disrupted;
-    waves();
+    if (mission.waveGap > 0) waves();
     if (aiming && disrupted == beforeWave && focus < FOCUS_TIME) {
       focus = min(FOCUS_TIME, focus + STEP);
       if (focus >= FOCUS_TIME) sound.play(READY);
@@ -458,13 +460,17 @@ final class Battle {
     }
   }
 
-  // Rounded lower corners keep ships clear of both thumb controls. World bounds are
-  // independent of the screen size so that resizing never moves a target.
+  // The center of the hull stays inside the marked channel, independent of screen size.
+  static final double WEST_EAST = 365, NORTH = -132, SOUTH = 176;
+
+  static double lowerLimit(double x) {
+    return SOUTH - 141 * clamp((abs(x) - 95) / 160, 0, 1);
+  }
+
   static void constrain(Body b) {
-    double limit = b.kind == 2 ? 342 : 365;
-    b.x = clamp(b.x, -limit, limit);
-    double bottom = 188 - 153 * clamp((abs(b.x) - 95) / 160, 0, 1);
-    b.y = clamp(b.y, -149, bottom);
+    double inset = b.kind == 2 ? 23 : 0;
+    b.x = clamp(b.x, -WEST_EAST + inset, WEST_EAST - inset);
+    b.y = clamp(b.y, NORTH + inset, lowerLimit(b.x) - inset * .53);
   }
 
   static void separate(Body b, Body other, double gap) {

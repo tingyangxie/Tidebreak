@@ -95,7 +95,22 @@ public class VoyageTest extends Instrumentation {
       expect(Game.Page.HOME);
       tap(w * .27, h / 2. + 46);
       expect(Game.Page.CHART);
-      sleep(2200);
+      sleep(900);
+      tap(64, 45);
+      expect(Game.Page.HOME);
+      tap(w * .27 - 84, h / 2. + 118);
+      expect(Game.Page.GUIDE);
+      sleep(1000);
+      tap(w / 2. + 216, h / 2. + 149);
+      expect(Game.Page.PLAY);
+      sailNight();
+      expect(Game.Page.WON);
+      result.putInt("relics", game.battle.dive.collected);
+      result.putInt("expeditions", game.dives);
+      sleep(1200);
+      tap(w / 2. - 126, h / 2. + 142);
+      expect(Game.Page.HOME);
+      sleep(650);
       result.putString("effects", effects.toString());
       finish(Activity.RESULT_OK, result);
     } catch (Throwable t) {
@@ -196,6 +211,50 @@ public class VoyageTest extends Instrumentation {
           send(MotionEvent.ACTION_UP, stick[0], stick[1]);
         });
     result.putInt("waves" + index, game.battle.disrupted);
+    sleep(1100);
+  }
+
+  void sailNight() {
+    long deadline = SystemClock.uptimeMillis() + 50000;
+    boolean[] done = {false}, sailing = {false};
+    double[] stick = {110, h - 105};
+    while (!done[0] && SystemClock.uptimeMillis() < deadline) {
+      runOnMainSync(
+          () -> {
+            Battle b = game.battle;
+            if (b.ended || game.page != Game.Page.PLAY) {
+              if (sailing[0]) send(MotionEvent.ACTION_UP, stick[0], stick[1]);
+              done[0] = true;
+              return;
+            }
+            double x = b.harbor.x, y = b.harbor.y;
+            if (!b.dive.complete()) {
+              double closest = Double.POSITIVE_INFINITY;
+              for (Dive.Site point : b.dive.sites)
+                if (!point.recovered) {
+                  double d = hypot(point.x - b.player.x, point.y - b.player.y);
+                  if (d < closest) {
+                    closest = d;
+                    x = point.x;
+                    y = point.y;
+                  }
+                }
+            }
+            double dist = hypot(x - b.player.x, y - b.player.y);
+            if (dist < 36) {
+              if (sailing[0]) send(MotionEvent.ACTION_UP, stick[0], stick[1]);
+              sailing[0] = false;
+            } else {
+              if (!sailing[0]) send(MotionEvent.ACTION_DOWN, 110, h - 105);
+              double force = min(60, dist * .84);
+              stick[0] = 110 + force * (x - b.player.x) / dist;
+              stick[1] = h - 105 + force * (y - b.player.y) / dist;
+              send(MotionEvent.ACTION_MOVE, stick[0], stick[1]);
+              sailing[0] = true;
+            }
+          });
+      sleep(38);
+    }
     sleep(1100);
   }
 

@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
     final Paint pixels = new Paint();
     final Rect source = new Rect();
     final RectF dest = new RectF();
-    final Bitmap[] art = new Bitmap[11];
+    final Bitmap[] art = new Bitmap[IMAGES.length];
     final int[] fx = new int[10];
     final SoundPool pool;
     final Game game;
@@ -109,10 +109,7 @@ public final class MainActivity extends Activity {
                       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                       .build())
               .build();
-      String[] names = {
-        "fleet", "ocean0", "ocean1", "ocean2", "coast", "swell", "ray", "light", "glow", "rescue",
-        "impact"
-      };
+      String[] names = IMAGES;
       try {
         for (int i = 0; i < names.length; i++) {
           try (InputStream in = getAssets().open(names[i] + ".png")) {

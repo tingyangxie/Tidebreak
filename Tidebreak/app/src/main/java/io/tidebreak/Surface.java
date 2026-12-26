@@ -2,6 +2,13 @@ package io.tidebreak;
 
 /** Small drawing API shared by Android Canvas and the optional desktop preview. */
 interface Surface {
+  String[] IMAGES = {
+    "fleet", "ocean0", "ocean1", "ocean2", "coast", "swell", "ray", "light", "glow", "rescue",
+    "impact", "ocean3", "relics"
+  };
+  int[] MAPS = {1, 2, 3, 11};
+  int RELICS = 12;
+
   void push(double x, double y, double radians);
 
   void pop();

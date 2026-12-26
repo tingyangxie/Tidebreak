@@ -108,11 +108,15 @@ final class Renderer {
     s.pop();
   }
 
+  void icon(int k, double x, double y, double size) {
+    s.image(Surface.RELICS, k % 4 * 48, k / 4 * 48, 48, 48, x - size / 2, y - size / 2, size, size);
+  }
+
   void background(int level, double x, double y) {
     double size = 1560;
     for (double i = -(x % size + size) % size; i < w; i += size)
       for (double j = -(y % size + size) % size; j < h; j += size)
-        s.image(1 + level, 0, 0, 1024, 1024, i, j, size + .4, size + .4);
+        s.image(Surface.MAPS[level], 0, 0, 1024, 1024, i, j, size + .4, size + .4);
   }
 
   void stars(double x, double y, int n, double size) {
@@ -178,8 +182,11 @@ final class Renderer {
     line(x - 100, cy - 14, x - 13, cy - 14, 1, GOLD);
     line(x + 13, cy - 14, x + 100, cy - 14, 1, GOLD);
     diamond(x, cy - 14, 6, GOLD);
-    button(x, cy + 46, 282, 60, game.unlocked == 0 ? "扬帆起航   〉" : "选择海域   〉", true);
-    button(x, cy + 118, 282, 54, "航海手册", false);
+    button(x, cy + 46, 320, 60, game.unlocked == 0 ? "扬帆起航   〉" : "选择海域   〉", true);
+    panel(x - 84, cy + 118, 152, 54, 0xff103d49, FOAM);
+    icon(7, x - 139, cy + 117, 38);
+    label("萤潮寻宝", x - 68, cy + 117, 20, ICE);
+    button(x + 84, cy + 118, 152, 54, "航海手册", false);
     panel(w - 51, 43, 66, 46, 0xd5072135, 0xff83babc);
     label(game.sound ? "音效 开" : "音效 关", w - 51, 43, 15, ICE);
     motionButton();
@@ -237,6 +244,10 @@ final class Renderer {
 
   void guide() {
     int i = game.lesson;
+    if (i == Game.NIGHT) {
+      NightView.guide(this);
+      return;
+    }
     background(i, -cx, -cy);
     box(0, 0, w, h, 0x94041829);
     panel(cx, cy, 736, 426, 0xf9092237, 0xff6598a1);
@@ -283,11 +294,17 @@ final class Renderer {
     panel(cx, cy, 386, 434, NAVY, EDGE);
     label("航行暂停", cx, cy - 157, 32, ICE);
     note(game.battle.mission.name + "   ·   " + game.battle.mission.goal, cx, cy - 104, 17, GREY);
-    String[] actions = {"继续航行", "航海手册", "重新挑战", "选择海域"};
+    String[] actions = {
+      "继续航行", "航海手册", game.night() ? "重新夜航" : "重新挑战", game.night() ? "返回港口" : "选择海域"
+    };
     for (int j = 0; j < 4; j++) button(cx, cy - 40 + 64 * j, 258, 52, actions[j], j == 0);
   }
 
   void results() {
+    if (game.night()) {
+      NightView.results(this);
+      return;
+    }
     Battle b = game.battle;
     boolean lost = b.player.hp <= 0, finale = !lost && b.level == 2;
     box(0, 0, w, h, 0x9503182a);
@@ -490,6 +507,29 @@ final class Renderer {
     }
   }
 
+  // A local, fading line of channel markers gives a fixed camera readable edges.
+  void buoys(Battle b) {
+    for (int i = -6; i <= 6; i++) {
+      double x = i * 62;
+      buoy(b, x, NORTH - 37);
+      buoy(b, x, lowerLimit(x) + 38);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+      for (int i = 0; i < 3; i++) buoy(b, side * (WEST_EAST + 36), NORTH + 22 + i * 62);
+    }
+  }
+
+  void buoy(Battle b, double x, double y) {
+    double distance = hypot(b.player.x - x, b.player.y - y);
+    if (distance >= 154) return;
+    double intensity = .88 * Battle.clamp((154 - distance) / 82, 0, 1);
+    s.alpha(intensity);
+    double wave = sin(b.time * 1.8 + x * .04 + y * .06);
+    icon(4, cx + x, cy + y + wave * 1.3, 22);
+    s.alpha(1);
+    box(cx + x - 7, cy + y + 11, 14, 1.5, ((int) (intensity * 94) << 24) | 0xbcfff9);
+  }
+
   void weather(Battle b) {
     double time = b.time * (game.calm ? .56 : 1);
     double rain =
@@ -612,10 +652,13 @@ final class Renderer {
         line(x, y - r, x, y + r, 1, 0x93ffffff);
       }
     }
-    weather(b);
+    if (b.dive == null) weather(b);
+    else NightView.moonlight(this, b);
+    buoys(b);
     tide(b, ox, oy);
-    if (b.mission == Mission.RESCUE) rescue(b);
-    wake(p, ox, oy, b.level > 0);
+    if (b.mission == Mission.RESCUE || b.dive != null) rescue(b);
+    if (b.dive != null) NightView.buoys(this, b);
+    wake(p, ox, oy, b.level > 0 && b.dive == null);
     for (Body e : b.enemies) wake(e, ox, oy, b.level > 0);
     for (Body wreck : b.wrecks) {
       double x = ox + wreck.x, y = oy + wreck.y, f = wreck.sinkAge / .72;
@@ -685,21 +728,22 @@ final class Renderer {
     for (Body e : b.enemies) {
       double x = ox + e.x, y = oy + e.y;
       double size = e.kind == 2 ? 1.67 : 1.14;
-      if (x < 25 || y < 25 || x > w - 25 || y > h - 25) {
-        double a = p.bearing(e);
-        double r = min((cx - 43) / abs(cos(a)), (cy - 97) / abs(sin(a)));
-        double ax = cx + cos(a) * r, ay = cy + sin(a) * r;
-        dot(ax, ay, 17, 0xbb061b2c);
-        arrow(ax + cos(a) * 8, ay + sin(a) * 8, a, RED);
-      }
       vessel(e, x, y, size, b.time);
-      double a = 53 * size, yy = y - 51 * size;
-      if (yy < 96) yy = y + 43 * size + 15;
+      // Avoid snapping the health bar from one side of a moving ship to the other.
+      double a = 51 * size, yy = y - 43 * size;
+      int color = e.kind == 2 ? 0xffda9aff : RED;
       box(x - a / 2 - 2, yy - 2, a + 4, 10, INK);
-      box(x - a / 2, yy, a * e.hp / e.maxHp, 6, RED);
+      box(x - a / 2, yy, a * e.hp / e.maxHp, 6, color);
+      if (e.warning > 0) {
+        double f = 1 - e.warning / warningTime(b.level);
+        box(x - a / 2 - 2, yy + 7, a + 4, 5, INK);
+        box(x - a / 2, yy + 8, a * f, 2.5, GOLD);
+      }
       if (e.kind == 2 || e.warning > 0) {
-        panel(x, yy - 17, 60, 24, INK, e.warning > 0 ? RED : GOLD);
-        label(e.warning > 0 ? "齐射 !" : "旗舰", x, yy - 17, 14, ICE);
+        double side = x > w - 111 ? -1 : 1;
+        double tx = x + side * (a / 2 + 27);
+        panel(tx, yy + 3, 48, 23, INK, e.warning > 0 ? RED : color);
+        label(e.warning > 0 ? "齐射" : "旗舰", tx, yy + 3, 14, ICE);
       }
     }
 
@@ -708,6 +752,7 @@ final class Renderer {
       ring(u, v, 48, 3, FOAM);
     }
     if (p.hp > 0) vessel(p, u, v, 1.43, b.time);
+    if (b.dive != null) NightView.winch(this, b);
     if (b.aiming && game.centerTime < 0) aimOverlay(b, ox, oy, u, v);
     if (!b.ended) arrow(u + cos(p.angle) * 60, v + sin(p.angle) * 60, p.angle, FOAM);
 
@@ -729,7 +774,10 @@ final class Renderer {
       s.shade(0, 0, w, h * .25, 0x98ff3e24, 0x00ff4826, true);
       s.shade(0, h * .75, w, h * .25, 0x00ff4826, 0x98ff3e24, true);
     }
-    if (active) hud(b);
+    if (active) {
+      if (b.dive != null) NightView.hud(this, b);
+      else hud(b);
+    }
   }
 
   void hud(Battle b) {
@@ -742,9 +790,7 @@ final class Renderer {
     panel(cx, 43, 294, 54, 0xef061d32, EDGE);
     label("0" + (b.level + 1) + "   " + b.mission.name, cx - 63, 43, 18, ICE);
     label(b.mission.status(b), cx + 78, 43, 17, GOLD);
-    panel(w - 50, 43, 56, 50, 0xd7061d32, EDGE);
-    box(w - 60, 33, 6, 20, ICE);
-    box(w - 46, 33, 6, 20, ICE);
+    pauseButton();
     panel(w - 139, 43, 98, 48, 0xd7061d32, EDGE);
     label(
         ((int) b.time) + " / " + b.mission.par + " s",
@@ -789,17 +835,7 @@ final class Renderer {
       ring(game.mouseX, game.mouseY, 10, 1.6, INK);
       ring(game.mouseX, game.mouseY, 8, 1.4, tint);
     }
-    x = game.desktop ? 73 : w - 243;
-    y = h - 72;
-    dot(x, y, 45, 0xcc04192c);
-    ring(x, y, 41, 2, b.dashCd > 0 ? EDGE : FOAM);
-    progress(x, y, 38, 1 - b.dashCd / DASH_CD, FOAM);
-    if (b.dashCd > 0) label("" + (int) ceil(b.dashCd), x, y - 12, 19, FOAM);
-    else {
-      arrow(x + 2, y - 12, 0, FOAM);
-      arrow(x + 14, y - 12, 0, FOAM);
-    }
-    label(game.desktop ? "空格" : "冲刺", x, y + 14, 16, ICE);
+    boostButton(b);
     if (b.ended) return;
     String hint = null;
     if (b.waveNotice > 0) hint = "浪击  ·  重新蓄瞄";
@@ -810,22 +846,65 @@ final class Renderer {
       hint = b.aiming ? "对准菱形  ·  变金再松手" : game.desktop ? "按住鼠标左键  ·  变金再松手" : "拖动右摇杆  ·  变金再松手";
     else if (b.time < 4) hint = b.mission.hint;
     else if (b.level == 1 && b.boats.isEmpty()) hint = "驶入灯塔周围的绿色港区";
-    if (hint != null) {
-      double hintX = cx - (game.desktop ? 0 : max(0, 453 - cx));
-      panel(hintX, h - 28, 312, 38, 0xe006192c, EDGE);
-      label(hint, hintX, h - 28, 16, ICE);
+    if (hint != null) tip(hint);
+  }
+
+  void tip(String hint) {
+    double hintX = cx - (game.desktop ? 0 : max(0, 453 - cx));
+    panel(hintX, h - 28, 312, 38, 0xe006192c, EDGE);
+    label(hint, hintX, h - 28, 16, ICE);
+  }
+
+  void pauseButton() {
+    panel(w - 50, 43, 56, 50, 0xd7061d32, EDGE);
+    box(w - 60, 33, 6, 20, ICE);
+    box(w - 46, 33, 6, 20, ICE);
+  }
+
+  void boostButton(Battle b) {
+    double x = game.boostX();
+    double y = h - 72;
+    dot(x, y, 45, 0xcc04192c);
+    ring(x, y, 41, 2, b.dashCd > 0 ? EDGE : FOAM);
+    progress(x, y, 38, 1 - b.dashCd / DASH_CD, FOAM);
+    if (b.dashCd > 0) label("" + (int) ceil(b.dashCd), x, y - 12, 19, FOAM);
+    else {
+      arrow(x + 2, y - 12, 0, FOAM);
+      arrow(x + 14, y - 12, 0, FOAM);
     }
+    label(game.desktop ? "空格" : "冲刺", x, y + 14, 16, ICE);
   }
 
   void rescue(Battle b) {
     double x = cx + b.harbor.x, y = cy + b.harbor.y;
-    boolean home = b.boats.isEmpty();
+    boolean home = b.dive != null ? b.dive.complete() : b.boats.isEmpty();
     dot(x, y, 53, home ? 0x3525ffc0 : 0x210a1832);
     ring(x, y, 53, 2, home ? FOAM : 0x8297b5ba);
     s.image(9, 0, 0, 96, 96, x - 55, y - 79, 110, 110);
     s.alpha(home ? .93 : .36);
     s.image(8, 0, 0, 96, 96, x - 49, y - 88, 79, 79);
     s.alpha(1);
+    Body lead = b.player;
+    for (Body raft : b.towed) {
+      double u = cx + raft.x, v = cy + raft.y;
+      if (raft.range(lead) > 24) {
+        line(cx + lead.x, cy + lead.y, u, v, 2.6, 0x8a082940);
+        line(cx + lead.x, cy + lead.y, u, v, 1.1, 0xe7ffc565);
+      }
+      double side = sin(raft.angle) * 8, front = cos(raft.angle) * 8;
+      if (raft.speed > 8) {
+        for (int sign = -1; sign <= 1; sign += 2)
+          line(
+              u - sign * side,
+              v + sign * front,
+              u - 3 * front - 1.6 * sign * side,
+              v - 3 * side + 1.6 * sign * front,
+              2,
+              0x858cf5f6);
+      }
+      s.image(9, 96, 0, 48, 48, u - 22, v - 27 + sin(b.time * 2) * 1.5, 44, 44);
+      lead = raft;
+    }
     for (Body raft : b.boats) {
       double u = cx + raft.x, v = cy + raft.y;
       dot(u, v, 47, 0x22ffc044);

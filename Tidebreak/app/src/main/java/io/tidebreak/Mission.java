@@ -30,11 +30,22 @@ enum Mission {
       for (int i = b.boats.size() - 1; i >= 0; i--) {
         Body raft = b.boats.get(i);
         if (b.player.range(raft) > 47) continue;
-        b.boats.remove(i);
+        b.towed.add(b.boats.remove(i));
         b.sound.play(HEAL);
         b.burst(raft, 0xffdc74, 22);
         b.message = b.boats.isEmpty() ? "全员接回  ·  驶向灯塔" : "接回一艇  ·  还有一艇";
         b.messageTime = 1.35;
+      }
+      // Towlines transfer tension only when taut. The skiffs swing naturally in a turn.
+      Body lead = b.player;
+      for (Body raft : b.towed) {
+        double a = raft.bearing(lead);
+        double pull = max(0, raft.range(lead) - (lead == b.player ? 64 : 43));
+        raft.x += cos(a) * pull;
+        raft.y += sin(a) * pull;
+        raft.speed = pull / STEP;
+        raft.angle = a;
+        lead = raft;
       }
     }
 
@@ -63,7 +74,25 @@ enum Mission {
       if (won(b)) return "旗舰沉没";
       return b.armor() == 0 ? "旗舰破防" : "护甲 " + b.armor() + "%";
     }
+  },
+  SALVAGE("萤潮寻宝", "打捞三件宝物，再驶回灯塔", "靠近金色浮标，松开方向停船打捞", 0, 0) {
+    void populate(Battle b) {
+      b.dive = new Dive(b.dispersion);
+    }
+
+    boolean won(Battle b) {
+      return b.dive.complete() && b.player.range(b.harbor) <= 53;
+    }
+
+    String status(Battle b) {
+      return b.dive.complete() ? "返回灯塔" : "打捞  " + b.dive.collected + "/3";
+    }
+
+    void step(Battle b) {
+      b.dive.step(b);
+    }
   };
+  static final int CAMPAIGN_SIZE = FLAGSHIP.ordinal() + 1;
   final String name, goal, hint;
   final int par;
   final double waveGap;
