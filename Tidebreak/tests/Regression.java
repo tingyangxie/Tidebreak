@@ -40,7 +40,13 @@ class Regression {
 
   static void menu(int w, int h) {
     Memory store = new Memory();
-    Game g = new Game(store, i -> {});
+    int[] clicks = {0};
+    Game g =
+        new Game(
+            store,
+            i -> {
+              if (i == Battle.CLICK) clicks[0]++;
+            });
     g.w = w;
     g.h = h;
     check(!g.calm, "moderate weather by default");
@@ -67,6 +73,31 @@ class Regression {
         restored.calm && restored.contrast && !restored.tips && !restored.english,
         "display settings saved");
     check(restored.seaVolume == 4 && restored.fxVolume == 4, "volume settings saved");
+    g.layout.arrange();
+    Layout.Slot bar = g.layout.get(FX_LEVEL);
+    int beforeVolume = clicks[0];
+    g.down(8, bar.x, bar.y);
+    check(clicks[0] == beforeVolume + 1, "One click to audition effects");
+    check(g.fxVolume == 3 && new Game(store, i -> {}).fxVolume == 4, "Preview without disk writes");
+    g.down(11, bar.x + 80, bar.y);
+    g.move(11, bar.x + 400, bar.y + 22);
+    g.up(11);
+    check(g.fxVolume == 3 && g.menuPointer == 8, "Hold volume with one finger");
+    g.move(8, bar.x - 126, bar.y + 70);
+    check(g.fxVolume == 0 && g.seaVolume == 4, "Drag to zero");
+    check(clicks[0] == beforeVolume + 1, "Mute does not play another preview");
+    g.resetInput();
+    check(g.fxVolume == 4, "Canceled adjustment rolled back");
+    g.down(5, bar.x - 55, bar.y);
+    check(g.fxVolume == 1, "First segment");
+    g.move(5, bar.x + 250, bar.y + 50);
+    g.up(5);
+    check(new Game(store, i -> {}).fxVolume == 5, "Release saves");
+    tap(g, SEA_LEVEL);
+    check(g.seaVolume == 3 && g.fxVolume == 5, "Tap middle of ambience");
+    g.focus = SEA_LEVEL;
+    g.menuKey(1, 0, 0, false);
+    check(g.seaVolume == 4 && new Game(store, i -> {}).seaVolume == 4, "Keyboard volume");
     tap(g, MASTER);
     check(!g.sound && !new Game(store, i -> {}).sound, "mute");
     tap(g, CLOSE);

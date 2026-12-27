@@ -47,6 +47,7 @@ final class Ui {
   final Renderer r;
   final Game g;
   final Layout map;
+  private final java.util.HashMap<String, Integer> breaks = new java.util.HashMap<>();
 
   Ui(Renderer r) {
     this.r = r;
@@ -164,13 +165,34 @@ final class Ui {
       left(text, x, y, size, ICE, false, length);
       return;
     }
-    int split = 1;
-    for (int j = 1; j < text.length(); j++) {
-      if (width(text.substring(0, j), size, false) > length) break;
-      if (g.english ? text.charAt(j) == ' ' : "，。？！、：）".indexOf(text.charAt(j)) < 0) split = j;
+    // Guide copy and its logical column width are constant across window sizes.
+    Integer wrap = breaks.get(text);
+    if (wrap == null) {
+      wrap = splitLine(text, size, length);
+      breaks.put(text, wrap);
     }
-    left(text.substring(0, split).trim(), x, y - 12, size, ICE, false, length);
-    left(text.substring(split).trim(), x, y + 12, size, ICE, false, length);
+    left(text.substring(0, wrap).trim(), x, y - 12, size, ICE, false, length);
+    left(text.substring(wrap).trim(), x, y + 12, size, ICE, false, length);
+  }
+
+  private int splitLine(String text, int size, double length) {
+    // Prefer a sentence break and keep the two lines close in length.
+    int split = 1;
+    double best = Double.MAX_VALUE;
+    for (int j = 1; j < text.length(); j++) {
+      if (g.english ? text.charAt(j) != ' ' : "，。？！、：）".indexOf(text.charAt(j)) >= 0) continue;
+      double first = width(text.substring(0, j), size, false);
+      if (first > length) break;
+      double second = width(text.substring(j).trim(), size, false);
+      if (second > length) continue;
+      double score = abs(first - second);
+      if (".?!。？！".indexOf(text.charAt(j - 1)) >= 0) score -= length / 2;
+      if (score < best) {
+        split = j;
+        best = score;
+      }
+    }
+    return split;
   }
 
   void button(Action id, Words text, int ico, boolean primary) {

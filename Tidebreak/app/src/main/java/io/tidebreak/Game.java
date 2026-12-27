@@ -28,9 +28,9 @@ final class Game {
   final Opening opening;
   final Layout layout = new Layout(this);
   Layout.Action focus, hover, pressed, recentSetting;
-  double helpUntil;
+  double helpUntil, lastSample = -1;
   Page settingsFrom = Page.HOME;
-  int menuPointer = -1, region, fxVolume, seaVolume;
+  int menuPointer = -1, region, fxVolume, seaVolume, levelBeforeDrag;
   boolean english, contrast, tips;
   Battle.Audio audio;
   final int[] stars = new int[Mission.CAMPAIGN_SIZE], best = new int[Mission.CAMPAIGN_SIZE];
@@ -96,6 +96,7 @@ final class Game {
   }
 
   void resetInput() {
+    if (Layout.level(pressed)) adjustLevel(pressed, levelBeforeDrag, false);
     hover = focus = pressed = null;
     menuPointer = -1;
     keys = 0;
@@ -242,6 +243,31 @@ final class Game {
     saveOption("english", value);
   }
 
+  private int volume(Layout.Action bar) {
+    return bar == Layout.Action.FX_LEVEL ? fxVolume : seaVolume;
+  }
+
+  private void adjustLevel(Layout.Action bar, int value, boolean save) {
+    boolean fx = bar == Layout.Action.FX_LEVEL;
+    int n = max(0, min(5, value));
+    if (fx) fxVolume = n;
+    else seaVolume = n;
+    if (save) store.write(fx ? "effectsVolume" : "wavesVolume", n);
+    audio.scene(this);
+  }
+
+  private void previewLevel(double x) {
+    // Five whole segments. The left edge and dragging beyond it both mean silence.
+    int n = max(0, min(5, (int) floor((x - layout.get(pressed).x) / Layout.STEP + 3.5)));
+    if (volume(pressed) == n) return;
+    adjustLevel(pressed, n, false);
+    // The sea is always audible in settings. Give effects a short, rate-limited sample.
+    if (pressed == Layout.Action.FX_LEVEL && n > 0 && clock - lastSample >= .29) {
+      lastSample = clock;
+      play(Battle.CLICK);
+    }
+  }
+
   void onMenu(Layout.Action id) {
     if (page == Page.SETTINGS) {
       recentSetting = id;
@@ -356,28 +382,40 @@ final class Game {
         break;
       case FX_LESS:
       case FX_MORE:
-        fxVolume = max(0, min(5, fxVolume + (id == Layout.Action.FX_MORE ? 1 : -1)));
-        store.write("effectsVolume", fxVolume);
+        adjustLevel(
+            Layout.Action.FX_LEVEL, fxVolume + (id == Layout.Action.FX_MORE ? 1 : -1), true);
         break;
       case SEA_LESS:
       case SEA_MORE:
-        seaVolume = max(0, min(5, seaVolume + (id == Layout.Action.SEA_MORE ? 1 : -1)));
-        store.write("wavesVolume", seaVolume);
+        adjustLevel(
+            Layout.Action.SEA_LEVEL, seaVolume + (id == Layout.Action.SEA_MORE ? 1 : -1), true);
+        break;
+      case FX_LEVEL:
+      case SEA_LEVEL:
+        adjustLevel(id, volume(id), true);
         break;
       default:
         break;
     }
     audio.scene(this);
-    play(Battle.CLICK);
+    if (id != Layout.Action.FX_LEVEL || clock - lastSample >= .29) play(Battle.CLICK);
   }
 
   /** Keyboard selection and touch release use the same action as a mouse click. */
   void menuKey(int dx, int dy, int tab, boolean enter) {
-    if (page == Page.PLAY) return;
+    if (page == Page.PLAY || menuPointer != -1) return;
     layout.arrange();
     Layout.Slot s = layout.get(focus);
     boolean unset = s == null || !s.visible || !s.enabled;
+    if (!unset && dx != 0 && Layout.level(focus)) {
+      adjustLevel(focus, volume(focus) + dx, true);
+      hover = null;
+      play(Battle.CLICK);
+      return;
+    }
     if (unset) focus = layout.advance(null, 1);
+    if (unset && page == Page.SETTINGS && enter)
+      focus = english ? Layout.Action.EN : Layout.Action.ZH;
     if (enter) {
       // Enter acts on the visible primary button, even when the mouse cleared focus.
       if (unset && page == Page.CHART)
@@ -399,7 +437,10 @@ final class Game {
 
   void pointerMenu(double x, double y) {
     layout.arrange();
-    hover = page == Page.INTRO ? Layout.Action.SKIP : layout.hit(x, y);
+    if (Layout.level(pressed)) {
+      hover = pressed;
+      previewLevel(x);
+    } else hover = page == Page.INTRO ? Layout.Action.SKIP : layout.hit(x, y);
     focus = null;
   }
 
@@ -410,6 +451,10 @@ final class Game {
       if (menuPointer != -1 || choice == null) return;
       pressed = hover = choice;
       menuPointer = id;
+      if (Layout.level(choice)) {
+        levelBeforeDrag = volume(choice);
+        previewLevel(x);
+      }
       focus = null;
       return;
     }

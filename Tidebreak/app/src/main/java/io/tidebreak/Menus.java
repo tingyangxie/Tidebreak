@@ -210,8 +210,8 @@ final class Menus {
       boolean on = lang == EN ? g.english : !g.english;
       u.button(lang, lang == EN ? Words.ENGLISH : Words.CHINESE, -1, on);
     }
-    volume(FX_LESS, FX_MORE, g.fxVolume, t(Words.EFFECTS), ON);
-    volume(SEA_LESS, SEA_MORE, g.seaVolume, t(Words.AMBIENT), WAVES);
+    volume(FX_LEVEL, g.fxVolume, t(Words.EFFECTS), ON);
+    volume(SEA_LEVEL, g.seaVolume, t(Words.AMBIENT), WAVES);
     u.toggle(MOTION, Words.MOTION, g.calm);
     u.toggle(TIPS, Words.TIPS, g.tips);
     u.toggle(CONTRAST, Words.CONTRAST, g.contrast);
@@ -221,25 +221,36 @@ final class Menus {
             ? g.hover
             : g.focus != null ? g.focus : g.clock < g.helpUntil ? g.recentSetting : null;
     Words msg =
-        hot == MOTION
-            ? Words.MOTION_SUB
-            : hot == TIPS ? Words.TIPS_SUB : hot == CONTRAST ? Words.CONTRAST_SUB : Words.AUTO_SAVE;
+        Layout.level(hot)
+            ? (g.focus == hot ? Words.AUDIO_KEYS : Words.AUDIO_DRAG)
+            : hot == MOTION
+                ? Words.MOTION_SUB
+                : hot == TIPS
+                    ? Words.TIPS_SUB
+                    : hot == CONTRAST ? Words.CONTRAST_SUB : Words.AUTO_SAVE;
     u.left(t(msg), x - 302, y + 194, META, DIM, false, 402);
     u.button(FILMS, Words.INTRO, FILM, false);
   }
 
-  void volume(Action less, Action more, int amount, String title, int symbol) {
+  void volume(Action level, int amount, String title, int symbol) {
+    boolean fx = level == FX_LEVEL;
+    Action less = fx ? FX_LESS : SEA_LESS, more = fx ? FX_MORE : SEA_MORE;
     Slot a = l.get(less), b = l.get(more);
-    double cx = (a.x + b.x) * .5, y = a.y;
+    Slot bar = l.get(level);
+    double cx = bar.x, y = bar.y;
     u.glyph(g.sound ? symbol : OFF, a.left() + 14, y - 54, 26);
     u.left(title, a.left() + 36, y - 55, BODY, ICE, true, 172);
     u.right((20 * amount) + "%", b.x + 26, y - 55, BODY, g.sound ? MINT : DIM, true, 76);
     u.button(less, "−", -1, false);
     u.button(more, "+", -1, false);
+    if (u.lit(level)) {
+      u.slab(cx, y - 2, bar.w, 40, 4, u.down(level) ? SUN : MINT);
+      u.slab(cx, y - 2, bar.w - 4, 36, 4, INK_BLUE);
+    }
     for (int i = 0; i < 5; i++) {
       int color = amount > i ? (g.sound ? MINT : RAIL) : RULE;
-      r.box(cx - 70 + i * 29, y - 10, 24, 16, color);
-      r.box(cx - 70 + i * 29, y + 6, 24, 3, 0x88061529);
+      r.box(cx - 12 + (i - 2) * Layout.STEP, y - 10, 24, 16, color);
+      r.box(cx - 12 + (i - 2) * Layout.STEP, y + 6, 24, 3, 0x88061529);
     }
   }
 
@@ -396,7 +407,7 @@ final class Menus {
     u.left(t(Words.LESSONS[idx]), x - 102, y - 104, SUB, SUN, true, 438);
     Words[] body = Words.LESSON_TEXT[idx == 0 && g.desktop ? 5 : idx];
     for (int j = 0; j < 4; j++) {
-      double lineY = y - 56 + j * 48;
+      double lineY = y - 56 + j * 46;
       r.diamond(x - 95, lineY, 4, MINT);
       u.paragraph(t(body[j]), x - 76, lineY, 426);
     }

@@ -83,7 +83,19 @@ public final class DesktopInput {
   }
 
   static void run() throws Exception {
-    Desktop panel = new Desktop(FilmReel.EMPTY, 3788);
+    Game.Store memory =
+        new Game.Store() {
+          final java.util.Map<String, Integer> values = new java.util.HashMap<>();
+
+          public int read(String name, int fallback) {
+            return values.getOrDefault(name, fallback);
+          }
+
+          public void write(String name, int value) {
+            values.put(name, value);
+          }
+        };
+    Desktop panel = new Desktop(memory, 3788);
     panel.setSize(1440, 810);
     Game game = panel.game;
     game.sound = false;
@@ -107,6 +119,14 @@ public final class DesktopInput {
     pointer(panel, MouseEvent.MOUSE_PRESSED, 1308, 72, MouseEvent.BUTTON1);
     pointer(panel, MouseEvent.MOUSE_RELEASED, 1308, 72, MouseEvent.BUTTON1);
     if (game.page != Game.Page.SETTINGS) throw new AssertionError("Scaled pointer");
+    draw(panel, 1440, 810);
+    pointer(panel, MouseEvent.MOUSE_PRESSED, 489, 393, MouseEvent.BUTTON1);
+    pointer(panel, MouseEvent.MOUSE_DRAGGED, 405, 393, MouseEvent.NOBUTTON);
+    if (game.fxVolume != 1 || memory.read("effectsVolume", -1) != -1)
+      throw new AssertionError("Slider preview");
+    pointer(panel, MouseEvent.MOUSE_RELEASED, 573, 393, MouseEvent.BUTTON1);
+    if (game.fxVolume != 5 || memory.read("effectsVolume", -1) != 5)
+      throw new AssertionError("Slider commit");
     key(panel, KeyEvent.VK_ESCAPE, true);
     key(panel, KeyEvent.VK_ESCAPE, false);
     game.start(0);

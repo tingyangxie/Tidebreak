@@ -149,8 +149,8 @@ public class VoyageTest extends Instrumentation {
         tap(english ? ZH : EN);
         sleep(800);
         tap(SEA_LESS);
-        tap(FX_LESS);
-        sleep(920);
+        exerciseSlider();
+        sleep(640);
         tap(SEA_MORE);
         tap(FX_MORE);
         tap(CONTRAST);
@@ -265,6 +265,40 @@ public class VoyageTest extends Instrumentation {
       result.putString("error", android.util.Log.getStackTraceString(t));
       finish(Activity.RESULT_CANCELED, result);
     }
+  }
+
+  void exerciseSlider() {
+    runOnMainSync(
+        () -> {
+          game.layout.arrange();
+          Layout.Slot bar = game.layout.get(FX_LEVEL);
+          int initial = game.fxVolume;
+          send(MotionEvent.ACTION_DOWN, bar.x, bar.y);
+          send(MotionEvent.ACTION_MOVE, bar.x - 110, bar.y);
+          if (game.fxVolume != 0) throw new AssertionError("Slider minimum");
+          send(MotionEvent.ACTION_CANCEL, bar.x, bar.y);
+          if (game.fxVolume != initial) throw new AssertionError("Interrupted slider");
+          send(MotionEvent.ACTION_DOWN, bar.x - 2 * Layout.STEP, bar.y);
+        });
+    for (int i = 1; i <= 3; i++) {
+      sleep(190);
+      int step = i;
+      runOnMainSync(
+          () -> {
+            Layout.Slot bar = game.layout.get(FX_LEVEL);
+            send(MotionEvent.ACTION_MOVE, bar.x + (step - 2) * Layout.STEP, bar.y);
+            if (game.fxVolume != step + 1) throw new AssertionError("Slider tracking");
+          });
+    }
+    sleep(150);
+    runOnMainSync(
+        () -> {
+          Layout.Slot bar = game.layout.get(FX_LEVEL);
+          send(MotionEvent.ACTION_UP, bar.x + Layout.STEP, bar.y);
+          if (game.store.read("effectsVolume", -1) != 4)
+            throw new AssertionError("Slider persistence");
+          result.putString("volume", "cancel, drag and release");
+        });
   }
 
   void watch(Game.Page destination, int n) {

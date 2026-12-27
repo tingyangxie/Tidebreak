@@ -244,7 +244,9 @@ public final class Desktop extends JPanel implements Surface {
     g.dispose();
   }
 
-  final java.util.Deque<Shape> clips = new java.util.LinkedList<>();
+  private record Clip(int depth, Shape shape) {}
+
+  private final java.util.ArrayDeque<Clip> clips = new java.util.ArrayDeque<>();
   final java.util.ArrayDeque<AffineTransform> stack = new java.util.ArrayDeque<>();
   float opacity = 1;
 
@@ -254,7 +256,6 @@ public final class Desktop extends JPanel implements Surface {
 
   public void push(double x, double y, double a) {
     stack.push(g.getTransform());
-    clips.push(g.getClip());
     g.translate(x, y);
     g.rotate(a);
   }
@@ -264,12 +265,15 @@ public final class Desktop extends JPanel implements Surface {
   }
 
   public void clip(double x, double y, double width, double height) {
+    // Most transforms only place a sprite. Copy the clip only if this layer actually mutates it.
+    if (clips.isEmpty() || clips.peek().depth() != stack.size())
+      clips.push(new Clip(stack.size(), g.getClip()));
     g.clip(new Rectangle2D.Double(x, y, width, height));
   }
 
   public void pop() {
     g.setTransform(stack.pop());
-    g.setClip(clips.pop());
+    if (!clips.isEmpty() && clips.peek().depth() > stack.size()) g.setClip(clips.pop().shape());
   }
 
   // Keep adjoining step edges on the same physical pixel at fractional window scales.

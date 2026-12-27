@@ -6,6 +6,7 @@ import static java.lang.Math.*;
 /** Logical units. A control has exactly one rectangle for drawing, touch and keyboard focus. */
 final class Layout {
   static final int GRID = 8,
+      STEP = 28,
       HALF = GRID / 2,
       EDGE = GRID * 3,
       GUTTER = GRID * 2,
@@ -44,13 +45,19 @@ final class Layout {
     EN,
     MASTER,
     SEA_LESS,
+    SEA_LEVEL,
     SEA_MORE,
     FX_LESS,
+    FX_LEVEL,
     FX_MORE,
     MOTION,
     TIPS,
     CONTRAST,
     PAUSE
+  }
+
+  static boolean level(Action action) {
+    return action == FX_LEVEL || action == SEA_LEVEL;
   }
 
   static final Action[] FILM_OPTIONS = {DAWN, LOG, STORM};
@@ -215,8 +222,10 @@ final class Layout {
         put(EN, cx + 228, cy - 116, 128, BUTTON);
         put(MASTER, cx - 176, cy - 116, 232, BUTTON);
         put(FX_LESS, cx - 264, cy - 8, BUTTON, BUTTON);
+        put(FX_LEVEL, cx - 154, cy - 8, 5 * STEP + 12, BUTTON);
         put(FX_MORE, cx - 44, cy - 8, BUTTON, BUTTON);
         put(SEA_LESS, cx - 264, cy + 104, BUTTON, BUTTON);
+        put(SEA_LEVEL, cx - 154, cy + 104, 5 * STEP + 12, BUTTON);
         put(SEA_MORE, cx - 44, cy + 104, BUTTON, BUTTON);
         put(MOTION, cx + 160, cy - 42, 264, BUTTON);
         put(TIPS, cx + 160, cy + 32, 264, BUTTON);
