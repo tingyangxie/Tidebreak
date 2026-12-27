@@ -1,4 +1,4 @@
-# 破浪舰队 4.0 · 录音来源与处理
+# 破浪舰队 5.0 · 录音来源与处理
 
 游戏使用以下 19 条 Freesound 录音的片段。各作品在取用时均列为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。表中链接指向上传者的作品页。
 
@@ -24,10 +24,18 @@
 | `bolt.mp3` | [Thunder Clap And Rumble #3 by Kinoton](https://freesound.org/people/Kinoton/sounds/521096/) | 第二种雷声 |
 | `gulls.mp3` | [Gull.wav by nigelcoop](https://freesound.org/people/nigelcoop/sounds/73497/) | 浅湾与暮色海峡的远处海鸥 |
 
-## 制作与复现
+## 航行与战斗的混音
 
 游戏随附 54 条短音效与 4 条环境循环，均为 24 kHz、16 位单声道 WAV。手机和桌面共用 `Soundscape`，在运行时合成为 48 kHz 双声道。游戏与常规构建均离线运行，无需录音权限。
 
 剪辑表在 [effects.py](effects.py)。炮击分为近炮、相邻炮口和远处混响。命中声用木杆断裂和短低频冲击叠加。每条循环都做了 0.85 秒交叉淡化，循环接点放在原始录音的连续样本之间。左右环境声采用不同起点，航速、风雨和浪峰位置会改变各层音量。
 
-在项目的 `Tidebreak` 目录执行 `python3 art/effects.py` 可离线检查全部 WAV 文件。若要重新剪辑，准备 Python 3、NumPy、SciPy 和 FFmpeg，按 [recordings.tsv](recordings.tsv) 中的公开预览地址保存 MP3 并核对 SHA-256，再运行 `python3 art/effects.py <录音目录>`。脚本会替换项目内的 WAV。原录音和第三方库不随 Git 仓库分发。不同版本的解码器可能产生少量量化差异。
+在项目的 `Tidebreak` 目录执行 `python3 art/effects.py` 可离线检查上述 58 个 WAV 文件。若要重新剪辑，准备 Python 3、NumPy、SciPy 和 FFmpeg，按 [recordings.tsv](recordings.tsv) 中的公开预览地址保存 MP3 并核对 SHA-256，再运行 `python3 art/effects.py <录音目录>`。脚本会替换项目内的 WAV。原录音和第三方库不随 Git 仓库分发。不同版本的解码器可能产生少量量化差异。
+
+## 第五版开场
+
+三首开场配乐和一组翻纸、笔尖划动与盖章声由 OpenAI Sound 为本项目生成。配乐分别配合旭日下的出海、纸上海图和风暴夜战。手动预览与自动播放共用同一套混音，游戏中关闭开场配乐会保留环境音和拟音，总静音会同时关闭所有声音。
+
+[处理脚本](scores.py) 将配乐转为 24 kHz、16 位双声道 PCM，分别保留 12、12、13 秒并做入场与收尾淡化。另一条源录音剪为三段独立的单声道拟音。游戏用独立通道实时混合，开炮或雷鸣时短暂调低配乐，跳过时淡出。战斗期间延续原有环境声。
+
+游戏所需的 `score0.wav` 至 `score2.wav` 与 `desk0.wav` 至 `desk2.wav` 已在仓库内。若需重新处理本机保存的四条源录音，可在 `Tidebreak` 下执行 `python3 art/scores.py ../.tools/v5/score`，需要 FFmpeg。游戏本身无需联网。
