@@ -20,7 +20,7 @@ public class VoyageTest extends Instrumentation {
   long downTime;
   int w, h;
   float scale;
-  boolean capture, english, tour;
+  boolean capture, english, tour, openings;
   Tap audio;
   long origin;
 
@@ -81,6 +81,7 @@ public class VoyageTest extends Instrumentation {
     capture = args != null && "yes".equals(args.getString("capture"));
     english = args != null && "yes".equals(args.getString("english"));
     tour = args != null && "yes".equals(args.getString("tour"));
+    openings = args != null && "yes".equals(args.getString("openings"));
     start();
   }
 
@@ -100,13 +101,47 @@ public class VoyageTest extends Instrumentation {
             w = game.w;
             h = game.h;
             scale = board.scale;
+            result.putString("viewport", w + "x" + h + " insets " + board.safe.toShortString());
           });
       if (board.mixer.failure != null) throw board.mixer.failure;
       audio = new Tap(board.mixer.device, getTargetContext().getFilesDir(), capture);
       origin = SystemClock.elapsedRealtime();
       board.mixer.device = audio;
+      if (game.page == Game.Page.INTRO) {
+        if (openings) watch(Game.Page.HOME, 0);
+        else tap(SKIP);
+      }
       expect(Game.Page.HOME);
       if (english != game.english) tap(LANGUAGE);
+      if (openings) {
+        tap(FILMS);
+        expect(Game.Page.GALLERY);
+        sleep(1200);
+        for (int i = 0; i < Opening.LENGTH.length; i++) {
+          tap(Layout.FILM_OPTIONS[i]);
+          if (game.opening.style != i) throw new AssertionError("Selection");
+          tap(PREVIEW);
+          expect(Game.Page.INTRO);
+          watch(Game.Page.GALLERY, i + 1);
+          sleep(330);
+        }
+        tap(AUTOPLAY);
+        if (!game.opening.everyLaunch) throw new AssertionError("Toggle auto");
+        tap(AUTOPLAY);
+        tap(SCORE);
+        tap(PREVIEW);
+        sleep(580);
+        tap(SKIP);
+        expect(Game.Page.GALLERY);
+        tap(SCORE);
+        tap(DAWN);
+        tap(BACK);
+        expect(Game.Page.HOME);
+        stopTap();
+        if (board.mixer.failure != null) throw board.mixer.failure;
+        finish(Activity.RESULT_OK, result);
+        return;
+      }
       if (tour) {
         sleep(1100);
         tap(SETTINGS);
@@ -120,6 +155,15 @@ public class VoyageTest extends Instrumentation {
         tap(FX_MORE);
         tap(CONTRAST);
         sleep(600);
+        tap(FILMS);
+        sleep(710);
+        tap(LOG);
+        sleep(680);
+        tap(STORM);
+        sleep(750);
+        tap(DAWN);
+        tap(BACK);
+        expect(Game.Page.SETTINGS);
         tap(CLOSE);
         sleep(900);
         tap(LANGUAGE);
@@ -149,6 +193,14 @@ public class VoyageTest extends Instrumentation {
           if (tour) {
             double t = game.battle.time;
             tap(SETTINGS);
+            if (!capture) {
+              tap(FILMS);
+              tap(PREVIEW);
+              sleep(870);
+              tap(SKIP);
+              tap(BACK);
+              expect(Game.Page.SETTINGS);
+            }
             tap(english ? ZH : EN);
             sleep(600);
             tap(CLOSE);
@@ -213,6 +265,37 @@ public class VoyageTest extends Instrumentation {
       result.putString("error", android.util.Log.getStackTraceString(t));
       finish(Activity.RESULT_CANCELED, result);
     }
+  }
+
+  void watch(Game.Page destination, int n) {
+    long start = SystemClock.elapsedRealtime(), limit = start + 24000;
+    double initial = game.opening.time;
+    long[] last = {0}, worst = {0}, draws = {0};
+    boolean[] done = {false};
+    while (!done[0] && SystemClock.elapsedRealtime() < limit) {
+      runOnMainSync(
+          () -> {
+            if (board.last != last[0]) {
+              if (last[0] != 0) worst[0] = Math.max(worst[0], board.last - last[0]);
+              last[0] = board.last;
+              draws[0]++;
+            }
+            done[0] = game.page != Game.Page.INTRO;
+          });
+      if (!done[0]) sleep(12);
+    }
+    expect(destination);
+    long elapsed = SystemClock.elapsedRealtime() - start;
+    result.putString(
+        "film" + n,
+        elapsed
+            + " ms, "
+            + draws[0]
+            + " sampled frames, longest gap "
+            + (worst[0] / 1000000)
+            + " ms");
+    if (abs(initial + elapsed * .001 - Opening.LENGTH[game.opening.style]) > 1.5)
+      throw new AssertionError("Timeline drift");
   }
 
   void expect(Game.Page page) {
@@ -367,8 +450,8 @@ public class VoyageTest extends Instrumentation {
       props[i].id = i;
       props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
       coords[i] = new MotionEvent.PointerCoords();
-      coords[i].x = (float) xy[i * 2] * scale;
-      coords[i].y = (float) xy[i * 2 + 1] * scale;
+      coords[i].x = board.safe.left + (float) xy[i * 2] * scale;
+      coords[i].y = board.safe.top + (float) xy[i * 2 + 1] * scale;
       coords[i].pressure = 1;
       coords[i].size = 1;
     }

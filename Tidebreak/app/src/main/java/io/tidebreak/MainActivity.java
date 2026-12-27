@@ -161,6 +161,8 @@ public final class MainActivity extends Activity {
     boolean running;
     long last;
     float scale = 1;
+    // Raw pixels. Controls, camera, finger input and device tests share this origin.
+    final Rect safe = new Rect();
 
     Board() {
       super(MainActivity.this);
@@ -195,9 +197,28 @@ public final class MainActivity extends Activity {
                   id == Battle.READY
                       ? HapticFeedbackConstants.CLOCK_TICK
                       : HapticFeedbackConstants.LONG_PRESS);
+      game.opening.boot();
       mixer.scene(game);
       mixer.start(new Speaker());
       renderer = new Renderer(game);
+    }
+
+    @Override
+    public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+      if (android.os.Build.VERSION.SDK_INT >= 28) {
+        DisplayCutout cut = insets.getDisplayCutout();
+        int left = cut == null ? 0 : cut.getSafeInsetLeft(),
+            top = cut == null ? 0 : cut.getSafeInsetTop();
+        int right = cut == null ? 0 : cut.getSafeInsetRight(),
+            bottom = cut == null ? 0 : cut.getSafeInsetBottom();
+        if (safe.left != left || safe.right != right || safe.top != top || safe.bottom != bottom) {
+          safe.set(left, top, right, bottom);
+          if (last != 0) game.pause();
+          last = 0;
+          invalidate();
+        }
+      }
+      return super.onApplyWindowInsets(insets);
     }
 
     @Override
@@ -214,14 +235,21 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDraw(Canvas c) {
       long now = System.nanoTime();
-      scale = Math.min(getWidth() / 864f, getHeight() / 540f);
+      int width = getWidth() - safe.left - safe.right,
+          height = getHeight() - safe.top - safe.bottom;
+      scale = Math.min(width / 864f, height / 540f);
       if (scale <= 0) return;
-      game.w = Math.round(getWidth() / scale);
-      game.h = Math.round(getHeight() / scale);
+      game.w = Math.round(width / scale);
+      game.h = Math.round(height / scale);
       if (running && last != 0) game.tick((now - last) / 1e9);
       last = now;
       canvas = c;
       c.save();
+      if (width != getWidth() || height != getHeight()) {
+        c.drawColor(Ui.INK_BLUE);
+        c.translate(safe.left, safe.top);
+        c.clipRect(0, 0, width, height);
+      }
       c.scale(scale, scale);
       renderer.draw(this);
       c.restore();
@@ -235,19 +263,25 @@ public final class MainActivity extends Activity {
       switch (e.getActionMasked()) {
         case MotionEvent.ACTION_DOWN:
         case MotionEvent.ACTION_POINTER_DOWN:
-          game.down(id, e.getX(i) / scale, e.getY(i) / scale);
+          if (e.getX(i) >= safe.left
+              && e.getX(i) < getWidth() - safe.right
+              && e.getY(i) >= safe.top
+              && e.getY(i) < getHeight() - safe.bottom) {
+            game.down(id, (e.getX(i) - safe.left) / scale, (e.getY(i) - safe.top) / scale);
+          }
           break;
         case MotionEvent.ACTION_MOVE:
           for (int j = 0; j < e.getPointerCount(); j++)
-            game.move(e.getPointerId(j), e.getX(j) / scale, e.getY(j) / scale);
+            game.move(
+                e.getPointerId(j), (e.getX(j) - safe.left) / scale, (e.getY(j) - safe.top) / scale);
           break;
         case MotionEvent.ACTION_UP:
-          game.move(id, e.getX(i) / scale, e.getY(i) / scale);
+          game.move(id, (e.getX(i) - safe.left) / scale, (e.getY(i) - safe.top) / scale);
           game.up(id);
           performClick();
           break;
         case MotionEvent.ACTION_POINTER_UP:
-          game.move(id, e.getX(i) / scale, e.getY(i) / scale);
+          game.move(id, (e.getX(i) - safe.left) / scale, (e.getY(i) - safe.top) / scale);
           game.up(id);
           break;
         case MotionEvent.ACTION_CANCEL:
@@ -273,6 +307,14 @@ public final class MainActivity extends Activity {
       canvas.save();
       canvas.translate((float) x, (float) y);
       canvas.rotate((float) Math.toDegrees(a));
+    }
+
+    public void scale(double factor) {
+      canvas.scale((float) factor, (float) factor);
+    }
+
+    public void clip(double x, double y, double width, double height) {
+      canvas.clipRect((float) x, (float) y, (float) (x + width), (float) (y + height));
     }
 
     public void pop() {

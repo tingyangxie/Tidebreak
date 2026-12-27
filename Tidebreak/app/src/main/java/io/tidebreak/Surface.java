@@ -22,7 +22,13 @@ interface Surface {
     "atlas",
     "horizon",
     "clipper",
-    "wordmark"
+    "wordmark",
+    "sealight",
+    "journal",
+    "engravings",
+    "tempest",
+    "broadside",
+    "steel"
   };
   int[] MAPS = {1, 2, 3, 11};
   int RELICS = 12,
@@ -32,11 +38,21 @@ interface Surface {
       ATLAS = 16,
       HORIZON = 17,
       CLIPPER = 18,
-      WORDMARK = 19;
+      WORDMARK = 19,
+      SEALIGHT = 20,
+      JOURNAL = 21,
+      ENGRAVINGS = 22,
+      TEMPEST = 23,
+      GUNSHIPS = 24,
+      STEEL = 25;
 
   void push(double x, double y, double radians);
 
   void pop();
+
+  void scale(double factor);
+
+  void clip(double x, double y, double width, double height);
 
   // Horizontal spans meet without double painting translucent interiors.
   default void slab(double x, double y, double w, double h, double cut, int color) {

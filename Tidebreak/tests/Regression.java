@@ -424,6 +424,7 @@ class Regression {
     routes();
     missions();
     keyboard();
+    OpeningCheck.run();
     System.out.println(checks + " gameplay checks passed.");
   }
 }

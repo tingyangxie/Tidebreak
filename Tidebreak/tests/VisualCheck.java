@@ -3,7 +3,9 @@ package io.tidebreak;
 import static java.lang.Math.*;
 
 import java.awt.font.FontRenderContext;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 
@@ -15,7 +17,9 @@ final class VisualCheck implements Surface {
   final FontRenderContext context = new FontRenderContext(null, true, true);
   final ArrayList<Rectangle2D> boxes = new ArrayList<>();
   final ArrayList<String> labels = new ArrayList<>();
-  int pages = 0, strings = 0, depth = 0;
+  int pages, strings, shots;
+  final ArrayDeque<AffineTransform> stack = new ArrayDeque<>();
+  AffineTransform view = new AffineTransform();
 
   VisualCheck(Desktop d) {
     fonts = d;
@@ -36,14 +40,17 @@ final class VisualCheck implements Surface {
     verify(fonts.font(size, bold).canDisplayUpTo(text) < 0, "Missing glyph " + text);
     strings++;
     double w = measure(text, size, bold);
+    Rectangle2D box =
+        view.createTransformedShape(
+                new Rectangle2D.Double(x - w * .5, y - size * .51, w, size * 1.02))
+            .getBounds2D();
     verify(
-        Double.isFinite(x + y + w)
-            && x >= w / 2 - 1
-            && x <= g.w - w / 2 + 1
-            && y >= size / 2
-            && y <= g.h - size / 2,
+        Double.isFinite(box.getWidth() + box.getHeight())
+            && box.getMinX() >= -1
+            && box.getMaxX() <= g.w + 1
+            && box.getMinY() >= -1
+            && box.getMaxY() <= g.h + 1,
         "Clipped " + text);
-    Rectangle2D box = new Rectangle2D.Double(x - w * .5, y - size * .51, w, size * 1.02);
     for (int i = 0; i < boxes.size(); i++)
       verify(!box.intersects(boxes.get(i)), "Overlapping " + text + " and " + labels.get(i));
     boxes.add(box);
@@ -55,11 +62,24 @@ final class VisualCheck implements Surface {
   }
 
   public void push(double x, double y, double angle) {
-    depth++;
+    verify(Double.isFinite(x + y + angle), "Invalid transform");
+    stack.push(new AffineTransform(view));
+    view.translate(x, y);
+    view.rotate(angle);
+  }
+
+  public void scale(double k) {
+    verify(k > 0 && Double.isFinite(k), "Invalid scale");
+    view.scale(k, k);
+  }
+
+  public void clip(double x, double y, double w, double h) {
+    verify(w >= 0 && h >= 0, "Invalid clip");
   }
 
   public void pop() {
-    verify(--depth >= 0, "Unbalanced pop");
+    verify(!stack.isEmpty(), "Unbalanced pop");
+    view = stack.pop();
   }
 
   public void line(double x, double y, double u, double v, double d, int c) {}
@@ -87,9 +107,10 @@ final class VisualCheck implements Surface {
     g.page = page;
     labels.clear();
     boxes.clear();
-    pages++;
+    if (page == Game.Page.INTRO) shots++;
+    else pages++;
     renderer.draw(this);
-    verify(depth == 0, "Unbalanced transforms");
+    verify(stack.isEmpty() && view.isIdentity(), "Unbalanced transforms");
     Layout l = g.layout;
     int n = 0;
     for (int i = 0; i < l.count; i++) {
@@ -133,6 +154,20 @@ final class VisualCheck implements Surface {
         g.stars[0] = 3;
         g.best[0] = 15;
         page(Game.Page.HOME);
+        page(Game.Page.GALLERY);
+        // Sample every cut, including both localized titles and the letterboxed skip button.
+        for (int style = 0; style < Opening.LENGTH.length; style++) {
+          g.opening.style = style;
+          g.opening.start(false);
+          int frame = 0;
+          while (g.page == Game.Page.INTRO && frame < 900) {
+            if (frame % 17 == 0 || frame + 1 == Opening.LENGTH[style] * Opening.FPS)
+              page(Game.Page.INTRO);
+            frame++;
+            g.tick(Battle.STEP);
+          }
+          verify(g.page == Game.Page.GALLERY, "Film end");
+        }
         page(Game.Page.SETTINGS);
         for (int i = 0; i < 3; i++) {
           g.region = i;
@@ -161,6 +196,13 @@ final class VisualCheck implements Surface {
         }
       }
     }
-    System.out.println("Checked " + pages + " bilingual layouts and " + strings + " labels.");
+    System.out.println(
+        "Checked "
+            + pages
+            + " bilingual layouts, "
+            + shots
+            + " cinema frames and "
+            + strings
+            + " labels.");
   }
 }

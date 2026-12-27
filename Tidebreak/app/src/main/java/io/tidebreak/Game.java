@@ -12,6 +12,8 @@ final class Game {
 
   enum Page {
     HOME,
+    INTRO,
+    GALLERY,
     CHART,
     GUIDE,
     PLAY,
@@ -23,6 +25,7 @@ final class Game {
   }
 
   final Store store;
+  final Opening opening;
   final Layout layout = new Layout(this);
   Layout.Action focus, hover, pressed, recentSetting;
   double helpUntil;
@@ -58,6 +61,7 @@ final class Game {
   Game(Store store, Battle.Audio audio) {
     this.store = store;
     this.audio = audio;
+    opening = new Opening(this);
     english = store.read("english", 0) == 1;
     contrast = store.read("highContrast", 0) == 1;
     tips = store.read("tips", 1) == 1;
@@ -138,6 +142,12 @@ final class Game {
 
   void back() {
     switch (page) {
+      case INTRO:
+        opening.exit();
+        break;
+      case GALLERY:
+        show(opening.from);
+        break;
       case PLAY:
         pause();
         break;
@@ -164,6 +174,7 @@ final class Game {
   void tick(double seconds) {
     seconds = min(.1, max(0, seconds));
     clock += seconds;
+    if (page == Page.INTRO) opening.advance(seconds);
     audio.scene(this);
     if (page != Page.PLAY) return;
     if (battle.ended) {
@@ -237,6 +248,28 @@ final class Game {
       helpUntil = clock + 3.2;
     }
     switch (id) {
+      case FILMS:
+        opening.from = page;
+        show(Page.GALLERY);
+        break;
+      case DAWN:
+      case LOG:
+      case STORM:
+        opening.choose(id.ordinal() - Layout.Action.DAWN.ordinal());
+        break;
+      case SCORE:
+        opening.music = !opening.music;
+        saveOption("filmMusic", opening.music);
+        break;
+      case AUTOPLAY:
+        opening.toggle();
+        break;
+      case PREVIEW:
+        opening.start(false);
+        return;
+      case SKIP:
+        opening.exit();
+        return;
       case SAIL:
         if (!chartReady()) guide(true);
         else openChart(unlocked);
@@ -346,7 +379,16 @@ final class Game {
     boolean unset = s == null || !s.visible || !s.enabled;
     if (unset) focus = layout.advance(null, 1);
     if (enter) {
-      if (focus != null) onMenu(focus);
+      // Enter acts on the visible primary button, even when the mouse cleared focus.
+      if (unset && page == Page.CHART)
+        focus = region <= unlocked ? Layout.Action.LAUNCH : Layout.SEAS[region];
+      if (unset && page == Page.GALLERY) focus = Layout.Action.PREVIEW;
+      Layout.Action selection = focus;
+      if (selection != null) onMenu(selection);
+      if (page == Page.CHART && region <= unlocked && selection == Layout.SEAS[region])
+        focus = Layout.Action.LAUNCH;
+      if (page == Page.GALLERY && selection == Layout.FILM_OPTIONS[opening.style])
+        focus = Layout.Action.PREVIEW;
       return;
     }
     if (tab != 0) {
@@ -357,13 +399,13 @@ final class Game {
 
   void pointerMenu(double x, double y) {
     layout.arrange();
-    hover = layout.hit(x, y);
+    hover = page == Page.INTRO ? Layout.Action.SKIP : layout.hit(x, y);
     focus = null;
   }
 
   void down(int id, double x, double y) {
     layout.arrange();
-    Layout.Action choice = layout.hit(x, y);
+    Layout.Action choice = page == Page.INTRO ? Layout.Action.SKIP : layout.hit(x, y);
     if (page != Page.PLAY) {
       if (menuPointer != -1 || choice == null) return;
       pressed = hover = choice;

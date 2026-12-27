@@ -36,6 +36,12 @@ final class Soundscape implements Battle.Audio {
     .13, .11, .22, .5, .3, .5, .5, .065, .5, .36, .45, .32, 1, .36, 2.7, 15, .32, .35
   };
   private final short[][][] tracks = new short[COUNTS.length][][];
+  private final short[][] desk = new short[3][];
+  private final Voice paper = new Voice();
+  private final short[][] scores = new short[Opening.LENGTH.length][];
+  private int scoreIndex = -1, scoreSample, scoreClock;
+  private float scoreLevel;
+  private boolean scorePlaying;
   private final Voice[] voices = new Voice[14];
   private final Voice[] beds = new Voice[8];
   private final float[] levels = new float[beds.length];
@@ -64,8 +70,20 @@ final class Soundscape implements Battle.Audio {
         String name = "fx" + id + (k == 0 ? "" : String.valueOf((char) ('a' + k))) + ".wav";
         try (InputStream stream = source.open(name)) {
           if (stream == null) throw new FileNotFoundException(name);
-          tracks[id][k] = decode(stream);
+          tracks[id][k] = decode(stream, 1);
         }
+      }
+    }
+    for (int i = 0; i < scores.length; i++) {
+      try (InputStream in = source.open("score" + i + ".wav")) {
+        scores[i] = decode(in, 2);
+        if (scores[i].length != Opening.LENGTH[i] * RATE)
+          throw new IOException("Mismatched score length");
+      }
+    }
+    for (int i = 0; i < desk.length; i++) {
+      try (InputStream in = source.open("desk" + i + ".wav")) {
+        desk[i] = decode(in, 1);
       }
     }
     for (int i = 0; i < voices.length; i++) voices[i] = new Voice();
@@ -79,18 +97,18 @@ final class Soundscape implements Battle.Audio {
     }
   }
 
-  // All edits are canonical, mono signed PCM16 WAV at 24 kHz (see art/effects.py).
-  private static short[] decode(InputStream in) throws IOException {
+  // Signed PCM16 at 24 kHz. Effects are mono and opening scores are stereo.
+  private static short[] decode(InputStream in, int channels) throws IOException {
     DataInputStream d = new DataInputStream(in);
     byte[] header = new byte[44];
     d.readFully(header);
     if (header[0] != 'R'
         || header[20] != 1
-        || header[22] != 1
+        || header[22] != channels
         || header[34] != 16
         || header[36] != 'd'
         || (header[24] & 255) + ((header[25] & 255) << 8) != RATE / 2)
-      throw new IOException("Invalid mono PCM header");
+      throw new IOException("Invalid PCM header");
     int n = 0;
     for (int i = 43; i >= 40; i--) n = n * 256 + (header[i] & 255);
     if (n < 8 || n > 2_000_000) throw new IOException("Invalid sample size");
@@ -142,6 +160,11 @@ final class Soundscape implements Battle.Audio {
     }
   }
 
+  public synchronized void foley(int index) {
+    if (page == Game.Page.INTRO && enabled && active)
+      paper.set(desk[index], index == 2 ? .91f : 1.55f, index == 1 ? -.164f : .08f, 1f, 1f);
+  }
+
   public void play(int id) {
     at(id, 0, 0);
   }
@@ -178,17 +201,30 @@ final class Soundscape implements Battle.Audio {
     double clarity = 1 / (1 + distance / 208);
     v.set(tracks[id][choice], (float) gain, (float) pan, (float) clarity, (float) pitch);
     if (effectsGain > 0 && (id == BROADSIDE || id == SINK || id == THUNDER)) recess = 26;
-    if (touch != null && (id == READY || id == BREAKER)) touch.play(id);
+    if (page == Game.Page.PLAY && touch != null && (id == READY || id == BREAKER)) touch.play(id);
   }
 
   public synchronized void scene(Game g) {
     boolean inGame = g.page == Game.Page.PLAY && g.battle != null;
-    if (enabled != g.sound || g.page != page && g.page == Game.Page.PAUSED) {
+    boolean film = g.page == Game.Page.INTRO;
+    if (enabled != g.sound
+        || g.page != page && (g.page == Game.Page.PAUSED || film || page == Game.Page.INTRO)) {
+      paper.samples = null;
       for (Voice v : voices) v.samples = null;
       Arrays.fill(next, 0);
     }
+    if (film && page != Game.Page.INTRO) {
+      scoreIndex = g.opening.style;
+      scoreSample = 0;
+      scoreLevel = 0;
+    }
+    scorePlaying = film && g.opening.music;
+    if (film) scoreClock = (int) (g.opening.time * RATE);
     enabled = g.sound;
     effectsGain = g.fxVolume / 5f;
+    if (film)
+      effectsGain *=
+          g.opening.style == Opening.STORM ? .77f : g.opening.style == Opening.LOG ? .36f : .59f;
     wavesGain = g.seaVolume / 5f;
     page = g.page;
     Battle b = g.battle;
@@ -196,6 +232,17 @@ final class Soundscape implements Battle.Audio {
     double speed = inGame ? min(1, b.player.travelSpeed() / 105) : 0;
     double rain = inGame ? b.rainfall() : 0;
     double f = inGame ? 1 : g.page == Game.Page.HOME ? .53 : g.page == Game.Page.PAUSED ? 0 : .23;
+    if (film) {
+      Opening sequence = g.opening;
+      int style = sequence.style;
+      f = style == Opening.LOG ? .28 : style == Opening.DAWN ? .75 : 1;
+      speed = sequence.voyage != null ? .75 : style == Opening.LOG ? 0 : .35;
+      rain = style == Opening.STORM ? .93 : 0;
+      double fade = Battle.clamp((Opening.LENGTH[style] - sequence.time) * 1.4, 0, 1);
+      speed *= fade;
+      rain *= fade;
+      f *= fade;
+    }
     levels[0] = levels[1] = (float) (f * (night ? .104 : .133));
     // Waves raise the wash on the approaching side, even before crossing the keel.
     if (inGame && b.swell.active()) {
@@ -231,6 +278,38 @@ final class Soundscape implements Battle.Audio {
     return (short) copySign(a, value);
   }
 
+  // The stereo source runs at half the mix rate. Correct long frame stalls with a short
+  // crossfade rather than pitching the music up and down with every rendered frame.
+  private void music() {
+    if (scoreIndex < 0) return;
+    float target = scorePlaying ? (scoreIndex == Opening.STORM ? .61f : .70f) : 0;
+    if (target == 0 && scoreLevel < .0001f) {
+      scoreIndex = -1;
+      return;
+    }
+    short[] data = scores[scoreIndex];
+    int old = scoreSample;
+    if (scorePlaying && abs(scoreClock - old) > RATE * .14) scoreSample = scoreClock;
+    boolean seek = old != scoreSample;
+    for (int i = 0; i < BLOCK; i++, scoreSample++, old++) {
+      scoreLevel += (target - scoreLevel) * .004f;
+      float f = seek ? i / (float) BLOCK : 1;
+      float level = scoreLevel * (.79f + .21f * duck);
+      left[i] +=
+          level
+              * (f * channel(data, scoreSample, 0) + (seek ? (1 - f) * channel(data, old, 0) : 0));
+      right[i] +=
+          level
+              * (f * channel(data, scoreSample, 1) + (seek ? (1 - f) * channel(data, old, 1) : 0));
+    }
+  }
+
+  private static float channel(short[] data, int frame, int side) {
+    int i = (frame & ~1) + side;
+    if (i + 2 >= data.length) return 0;
+    return (frame & 1) == 0 ? data[i] : (data[i] + data[i + 2]) * .5f;
+  }
+
   private final float[] smooth = new float[beds.length];
 
   synchronized void render(short[] out) {
@@ -246,6 +325,8 @@ final class Soundscape implements Battle.Audio {
       beds[i].add(left, right, smooth[i] * duck * waves);
     }
     for (Voice v : voices) v.add(left, right, effects);
+    paper.add(left, right, effects);
+    music();
     for (int i = 0; i < BLOCK; i++) {
       master += ((audible ? 1 : 0) - master) * .006f;
       out[i * 2] = peak(left[i] * master);
@@ -284,6 +365,7 @@ final class Soundscape implements Battle.Audio {
   synchronized void foreground(boolean value) {
     active = value;
     if (!value) {
+      paper.samples = null;
       for (Voice v : voices) v.samples = null;
       master = 0;
       Arrays.fill(smooth, 0);

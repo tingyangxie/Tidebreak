@@ -17,6 +17,7 @@ final class Renderer {
   final Ui ui;
   final Menus menus;
   final Hud hud;
+  final Cinema cinema;
   Surface s;
   double w, h, cx, cy, t, ox, oy;
   final Navigation navigation = new Navigation(this);
@@ -26,17 +27,28 @@ final class Renderer {
     ui = new Ui(this);
     menus = new Menus(this);
     hud = new Hud(this);
+    cinema = new Cinema(this);
   }
 
-  void draw(Surface surface) {
+  void prepare(Surface surface) {
     s = surface;
     w = game.w;
     h = game.h;
     cx = w / 2;
     cy = h / 2;
     t = game.clock;
+  }
+
+  void draw(Surface surface) {
+    prepare(surface);
     game.layout.arrange();
     switch (game.page) {
+      case GALLERY:
+        menus.gallery();
+        break;
+      case INTRO:
+        cinema.draw();
+        return;
       case HOME:
         menus.home();
         break;
@@ -96,14 +108,14 @@ final class Renderer {
   }
 
   void ship(int kind, double x, double y, double a, double scale) {
+    ship(kind, x, y, a, scale, t);
+  }
+
+  private void ship(int kind, double x, double y, double a, double scale, double wind) {
     int k = ((int) round(a * 32 / PI) & 63) + 64 * kind;
     double residual = a - round(a * 32 / PI) * PI / 32;
     s.push(x, y, residual);
     s.image(0, k % 8 * 96, k / 8 * 96, 96, 96, -48 * scale, -55 * scale, 96 * scale, 96 * scale);
-    double wind =
-        game.battle == null || game.page != Game.Page.PLAY && game.page != Game.Page.PAUSED
-            ? t
-            : game.battle.time;
     int phase = (int) (wind * (game.calm ? 6 : 9) + kind * 2) & 7;
     int flag = k * 8 + phase;
     s.image(
@@ -146,7 +158,7 @@ final class Renderer {
     box(x - 10, y - 3, 20, 6, ICE);
   }
 
-  void wake(Body b, double ox, double oy, boolean night) {
+  void wake(Body b, double ox, double oy, boolean night, double time) {
     double size = b.kind == 0 ? 1.43 : b.kind == 2 ? 1.67 : 1.14;
     for (int side = -1; side <= 1; side += 2) {
       double lastX = 0, lastY = 0;
@@ -168,7 +180,7 @@ final class Renderer {
     if (night) {
       double x = ox + b.x - 17 * cos(b.angle), y = oy + b.y - 17 * sin(b.angle);
       for (int j = 0; j < 12; j++) {
-        double dx = sin(game.battle.time * 5 + j * 54) * 7;
+        double dx = sin(time * 5 + j * 54) * 7;
         box(x + dx - 11, y + 9 + j * 3, 23 - j, 2, ((118 - j * 9) << 24) | 0xffb547);
       }
       dot(x, y, 18, 0x23ffb533);
@@ -398,7 +410,7 @@ final class Renderer {
     double hullX = x - kick * cos(b.shotAngle) - heel * sin(b.angle);
     double hullY = y - z - kick * sin(b.shotAngle) + heel * cos(b.angle) * .68;
     s.push(hullX, hullY, lean);
-    ship(b.kind, 0, 0, b.angle, size);
+    ship(b.kind, 0, 0, b.angle, size, time);
     s.pop();
     if (b.lift > 0) washFoam(baseX, baseY, swell, scale, true);
     if (b.flash > 0) {
@@ -446,9 +458,13 @@ final class Renderer {
 
   void sea(boolean active) {
     Battle b = game.battle;
+    scene(b, active, false, b.camera.x, b.camera.y);
+  }
+
+  void scene(Battle b, boolean active, boolean film, double lookX, double lookY) {
     Body p = b.player;
-    ox = cx - b.camera.x;
-    oy = cy - b.camera.y;
+    ox = cx - lookX;
+    oy = cy - lookY;
     double u = ox + p.x, v = oy + p.y;
     background(b.level, -ox, -oy);
     depths(b, ox, oy);
@@ -467,8 +483,8 @@ final class Renderer {
     tide(b, ox, oy);
     if (b.mission == Mission.RESCUE || b.dive != null) rescue(b);
     if (b.dive != null) NightView.buoys(this, b);
-    wake(p, ox, oy, b.level > 0 && b.dive == null);
-    for (Body e : b.enemies) wake(e, ox, oy, b.level > 0);
+    wake(p, ox, oy, b.level > 0 && b.dive == null, b.time);
+    for (Body e : b.enemies) wake(e, ox, oy, b.level > 0, b.time);
     for (Body wreck : b.wrecks) {
       double x = ox + wreck.x, y = oy + wreck.y, f = wreck.sinkAge / .72;
       ring(x, y, 21 + 49 * f, 2, ((int) (185 * (1 - f)) << 24) | 0xc5ffff);
@@ -478,7 +494,8 @@ final class Renderer {
           x,
           y + 14 * f,
           wreck.angle + .87 * f,
-          (wreck.kind == 2 ? 1.67 : 1.26) * (1 - .53 * f));
+          (wreck.kind == 2 ? 1.67 : 1.26) * (1 - .53 * f),
+          b.time);
       impact(x, y, f, false, wreck.kind == 2 ? 154 : 117);
       s.alpha(1 - f);
       s.image(8, 0, 0, 96, 96, x - 93, y - 93, 186, 186);
@@ -497,7 +514,7 @@ final class Renderer {
       if (!b.wrecks.contains(k) || k.sinkAge > .41) kit(ox + k.x, oy + k.y + sin(b.time * 4) * 3);
     if (b.level == 2) {
       double x = ox + b.stormX, y = oy + b.stormY;
-      if (b.stormTimer < 1.6) {
+      if (!film && b.stormTimer < 1.6) {
         dot(x, y, 67, 0x55ee343d);
         ring(x, y, 67, 3, RED);
         ring(x, y, b.stormTimer * 41, 2, ICE);
@@ -516,7 +533,7 @@ final class Renderer {
           x = x2;
           y -= 32;
         }
-        ring(ox + b.stormX, oy + b.stormY, 67, 4, ICE);
+        if (!film) ring(ox + b.stormX, oy + b.stormY, 67, 4, ICE);
       }
     }
     for (Speck q : b.spray)
@@ -525,11 +542,11 @@ final class Renderer {
         box(ox + q.x, oy + q.y, q.size * f + 1, q.size * f + 1, ((int) (f * 230) << 24) | q.color);
       }
     for (Body e : b.enemies)
-      if (e.warning > 0) {
+      if (!film && e.warning > 0) {
         double x = ox + e.x, y = oy + e.y;
         cone(x, y, e.aim, b.enemySpread(e), 515, true, false);
       }
-    if (b.aiming && game.centerTime < 0)
+    if (!film && b.aiming && game.centerTime < 0)
       cone(
           u,
           v,
@@ -542,7 +559,7 @@ final class Renderer {
       double x = ox + e.x, y = oy + e.y;
       double size = e.kind == 2 ? 1.67 : 1.14;
       vessel(e, x, y, size, b.time);
-      if (y < 2 || y > h + 12 || x < 0 || x > w) continue;
+      if (film || y < 2 || y > h + 12 || x < 0 || x > w) continue;
       // Avoid snapping the health bar from one side of a moving ship to the other.
       double a = 51 * size, yy = y - 43 * size - max(0, e.motion.height) * (game.calm ? .59 : 1);
       int color = e.kind == 2 ? 0xffda9aff : RED;
@@ -573,14 +590,14 @@ final class Renderer {
       }
     }
 
-    if (b.dash > 0) {
+    if (!film && b.dash > 0) {
       dot(u, v, 48, 0x567afffa);
       ring(u, v, 48, 3, FOAM);
     }
     if (p.hp > 0) vessel(p, u, v, 1.43, b.time);
     if (b.dive != null) NightView.winch(this, b);
-    if (b.aiming && game.centerTime < 0) aimOverlay(b, ox, oy, u, v);
-    if (!b.ended) arrow(u + cos(p.angle) * 60, v + sin(p.angle) * 60, p.angle, FOAM);
+    if (!film && b.aiming && game.centerTime < 0) aimOverlay(b, ox, oy, u, v);
+    if (!film && !b.ended) arrow(u + cos(p.angle) * 60, v + sin(p.angle) * 60, p.angle, FOAM);
 
     for (Shot q : b.shots) {
       if (q.delay > 0) continue;
@@ -596,9 +613,9 @@ final class Renderer {
       dot(x, y, q.hostile ? 8 : 5, q.hostile ? RED : INK);
       dot(x, y, q.hostile ? 5 : 3, q.hostile ? INK : GOLD);
     }
-    for (Body e : b.enemies) hitCaption(e);
-    for (Body e : b.wrecks) hitCaption(e);
-    if (p.flash > 0 && !game.calm) {
+    if (!film) for (Body e : b.enemies) hitCaption(e);
+    if (!film) for (Body e : b.wrecks) hitCaption(e);
+    if (!film && p.flash > 0 && !game.calm) {
       s.shade(0, 0, w, h * .25, 0x4aff462c, 0x00ff4826, true);
       s.shade(0, h * .75, w, h * .25, 0x00ff4826, 0x4aff462c, true);
     }

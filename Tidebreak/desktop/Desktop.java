@@ -58,6 +58,10 @@ public final class Desktop extends JPanel implements Surface {
   }
 
   Desktop() throws Exception {
+    this(new Save(), System.nanoTime());
+  }
+
+  Desktop(Game.Store profile, long seed) throws Exception {
     for (int i = 0; i < 2; i++) {
       try (InputStream stream =
           getClass().getResourceAsStream(i == 0 ? "/fonts/Medium.ttf" : "/fonts/Bold.ttf")) {
@@ -69,8 +73,8 @@ public final class Desktop extends JPanel implements Surface {
     String[] names = IMAGES;
     for (int i = 0; i < art.length; i++)
       art[i] = ImageIO.read(getClass().getResource("/" + names[i] + ".png"));
-    mixer = new Soundscape(name -> getClass().getResourceAsStream("/" + name), System.nanoTime());
-    game = new Game(new Save(), mixer);
+    mixer = new Soundscape(name -> getClass().getResourceAsStream("/" + name), seed);
+    game = new Game(profile, mixer);
     mixer.scene(game);
     if (!GraphicsEnvironment.isHeadless()) mixer.start(new Speaker());
     game.desktop = true;
@@ -127,7 +131,7 @@ public final class Desktop extends JPanel implements Surface {
         });
     setFocusable(true);
     setPreferredSize(new Dimension(1152, 648));
-    new Timer(16, e -> repaint()).start();
+    if (!GraphicsEnvironment.isHeadless()) new Timer(16, e -> repaint()).start();
   }
 
   static final class Save implements Game.Store {
@@ -206,11 +210,7 @@ public final class Desktop extends JPanel implements Surface {
     if (bit != 0) game.key(bit, down);
   }
 
-  protected void paintComponent(Graphics graphics) {
-    super.paintComponent(graphics);
-    long now = System.nanoTime();
-    if (last != 0) game.tick((now - last) / 1e9);
-    last = now;
+  void bind(Graphics graphics) {
     g = (Graphics2D) graphics.create();
     scale = min(getWidth() / 864., getHeight() / 540.);
     game.w = px(getWidth() / scale);
@@ -223,6 +223,14 @@ public final class Desktop extends JPanel implements Surface {
         RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
     g.setRenderingHint(
         RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+  }
+
+  protected void paintComponent(Graphics graphics) {
+    super.paintComponent(graphics);
+    long now = System.nanoTime();
+    if (last != 0) game.tick((now - last) / 1e9);
+    last = now;
+    bind(graphics);
     if (windowName != game.t(Words.WINDOW)) {
       windowName = game.t(Words.WINDOW);
       if (SwingUtilities.getWindowAncestor(this) instanceof JFrame f) f.setTitle(windowName);
@@ -236,6 +244,7 @@ public final class Desktop extends JPanel implements Surface {
     g.dispose();
   }
 
+  final java.util.Deque<Shape> clips = new java.util.LinkedList<>();
   final java.util.ArrayDeque<AffineTransform> stack = new java.util.ArrayDeque<>();
   float opacity = 1;
 
@@ -245,12 +254,22 @@ public final class Desktop extends JPanel implements Surface {
 
   public void push(double x, double y, double a) {
     stack.push(g.getTransform());
+    clips.push(g.getClip());
     g.translate(x, y);
     g.rotate(a);
   }
 
+  public void scale(double factor) {
+    g.scale(factor, factor);
+  }
+
+  public void clip(double x, double y, double width, double height) {
+    g.clip(new Rectangle2D.Double(x, y, width, height));
+  }
+
   public void pop() {
     g.setTransform(stack.pop());
+    g.setClip(clips.pop());
   }
 
   // Keep adjoining step edges on the same physical pixel at fractional window scales.
@@ -326,6 +345,7 @@ public final class Desktop extends JPanel implements Surface {
           try {
             JFrame f = new JFrame("Tidebreak");
             Desktop panel = new Desktop();
+            panel.game.opening.boot();
             f.setContentPane(panel);
             f.pack();
             f.setMinimumSize(new Dimension(864, 540));

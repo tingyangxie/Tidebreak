@@ -83,7 +83,7 @@ public final class DesktopInput {
   }
 
   static void run() throws Exception {
-    Desktop panel = new Desktop();
+    Desktop panel = new Desktop(FilmReel.EMPTY, 3788);
     panel.setSize(1440, 810);
     Game game = panel.game;
     game.sound = false;

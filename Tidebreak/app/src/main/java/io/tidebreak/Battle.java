@@ -15,6 +15,8 @@ final class Battle {
     }
 
     default void scene(Game game) {}
+
+    default void foley(int index) {}
   }
 
   static final int FIRE = 0,

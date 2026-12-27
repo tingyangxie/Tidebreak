@@ -20,6 +20,13 @@ final class Layout {
     SETTINGS,
     LANGUAGE,
     FILMS,
+    DAWN,
+    LOG,
+    STORM,
+    PREVIEW,
+    AUTOPLAY,
+    SCORE,
+    SKIP,
     BACK,
     CLOSE,
     PREVIOUS,
@@ -46,6 +53,7 @@ final class Layout {
     PAUSE
   }
 
+  static final Action[] FILM_OPTIONS = {DAWN, LOG, STORM};
   static final Action[] SEAS = {AREA1, AREA2, AREA3};
   static final double[][] PORTS = {{.196, .60}, {.486, .264}, {.805, .555}};
 
@@ -126,7 +134,10 @@ final class Layout {
       if (!q.enabled) continue;
       double u = q.x - p.x, v = q.y - p.y, d = u * dx + v * dy;
       if (d < 1) continue;
-      double deviation = abs(v * dx - u * dy);
+      // A wide button should move to the row immediately below it, even when the next
+      // centered button is two rows away. Use the gap between edges for side deviation.
+      double reach = (abs(dx) * (p.h + q.h) + abs(dy) * (p.w + q.w)) * .5;
+      double deviation = max(0, abs(v * dx - u * dy) - reach);
       double f = d + deviation * 2 + deviation * deviation / d;
       if (f < score) {
         score = f;
@@ -149,9 +160,22 @@ final class Layout {
         put(SAIL, homeX, cy + 36, primary, ROW);
         put(NIGHT, homeX - (secondary + GUTTER) / 2, cy + 112, secondary, BUTTON);
         put(GUIDE, homeX + (secondary + GUTTER) / 2, cy + 112, secondary, BUTTON);
-        // Opening gallery follows the secondary actions.
+        put(FILMS, homeX, cy + 186, 252, BUTTON);
         put(LANGUAGE, w - 216, 48, 96, BUTTON);
         put(SETTINGS, w - 88, 48, 128, BUTTON);
+        break;
+      case GALLERY:
+        double cardWidth = min(328, 4 * floor((w - 2 * EDGE - 2 * GUTTER) / 12.));
+        for (int i = 0; i < 3; i++)
+          put(FILM_OPTIONS[i], cx + (i - 1) * (cardWidth + GUTTER), cy - 42, cardWidth, 256);
+        put(PREVIEW, cx + cardWidth * 1.5 + GUTTER - 128, cy + 146, 256, BUTTON);
+        put(AUTOPLAY, cx - cardWidth * 1.5 - GUTTER + 136, cy + 146, 272, BUTTON).enabled = !g.calm;
+        put(SCORE, cx - cardWidth * 1.5 - GUTTER + 400, cy + 146, 224, BUTTON);
+        put(BACK, 84, 48, 120, BUTTON);
+        put(LANGUAGE, w - 80, 48, 112, BUTTON);
+        break;
+      case INTRO:
+        put(SKIP, w - 86, h - 48, 124, BUTTON);
         break;
       case CHART:
         double total = min(w - 2 * EDGE, 1104);
@@ -197,6 +221,7 @@ final class Layout {
         put(MOTION, cx + 160, cy - 42, 264, BUTTON);
         put(TIPS, cx + 160, cy + 32, 264, BUTTON);
         put(CONTRAST, cx + 160, cy + 106, 264, BUTTON);
+        put(FILMS, cx + 215, cy + 194, 188, 48);
         put(CLOSE, cx + 300, cy - 189, BUTTON, BUTTON);
         break;
       default:

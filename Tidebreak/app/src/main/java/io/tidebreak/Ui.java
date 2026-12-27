@@ -222,7 +222,7 @@ final class Ui {
     double x = a.x, y = a.y;
     slab(x, y, a.w, a.h, CUT, lit ? MINT : RULE);
     slab(x, y, a.w - 4, a.h - 4, CUT, lit ? MID : WELL);
-    left(t(label), a.left() + 12, y, BODY, ICE, true, a.w - 108);
+    left(t(label), a.left() + 12, y, BODY, a.enabled ? ICE : DIM, true, a.w - 108);
     double u = x + a.w / 2 - 42;
     slab(u, y, 60, 30, 6, on ? MINT : RAIL);
     slab(u + (on ? 14 : -14), y, 22, 22, 4, on ? INK_BLUE : ICE);

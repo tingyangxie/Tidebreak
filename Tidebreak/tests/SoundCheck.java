@@ -51,7 +51,42 @@ final class SoundCheck {
     return render(mix, 180);
   }
 
+  static void score() throws Exception {
+    Soundscape m = load(15);
+    Game g = new Game(new Regression.Memory(), m);
+    g.fxVolume = g.seaVolume = 0;
+    m.scene(g);
+    render(m, 100);
+    for (int index = 0; index < 3; index++) {
+      for (boolean music : new boolean[] {true, false}) {
+        g.opening.music = music;
+        g.opening.style = index;
+        g.opening.start(false);
+        short[] block = new short[Soundscape.BLOCK * 2];
+        Readout meter = new Readout();
+        for (int i = 0; i < 350; i++) {
+          g.tick(.01);
+          m.render(block);
+          meter.add(block);
+        }
+        check(music ? meter.peak > 500 : meter.peak == 0, "Separate music channel " + index);
+        g.back();
+        render(m, 15);
+        check(render(m, 10).peak == 0, "No score after skip");
+      }
+    }
+    g.opening.music = true;
+    g.sound = false;
+    g.opening.start(false);
+    for (int i = 0; i < 100; i++) {
+      g.tick(.01);
+      check(render(m, 1).peak == 0, "Master mute overrides music");
+    }
+    m.close();
+  }
+
   public static void main(String[] args) throws Exception {
+    score();
     Readout west = shot(-265, 0), east = shot(265, 0), near = shot(0, 0), far = shot(0, 600);
     check(west.left > 3 * west.right && east.right > 3 * east.left, "audible bearing");
     check(west.left == east.right && west.right == east.left, "mirror symmetry");

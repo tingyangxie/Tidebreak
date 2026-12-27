@@ -68,6 +68,54 @@ final class Menus {
     }
   }
 
+  void gallery() {
+    backdrop(1);
+    double x = r.cx, y = r.cy;
+    Opening o = g.opening;
+    u.button(BACK, Words.BACK, ARROW, false);
+    u.button(LANGUAGE, g.english ? t(Words.SWITCH) : "EN", GLOBE, false);
+    r.label(t(Words.INTRO), x, 46, TITLE, CREAM);
+    for (int i = 0; i < 3; i++) {
+      Action id = Layout.FILM_OPTIONS[i];
+      Slot c = l.get(id);
+      double py = c.y + (u.down(id) ? 4 : 0);
+      boolean selected = i == o.style;
+      int rim = u.lit(id) ? MINT : selected ? SUN : RAIL;
+      u.frame(c.x, py, c.w, c.h, selected ? MID : CARD, rim);
+      double left = c.left() + 8, top = py - c.h / 2 + 8;
+      r.cinema.poster(i, left, top, c.w - 16, 152);
+      u.slab(left + 30, top + 24, 44, 30, 4, INK_BLUE);
+      r.label(no(i), left + 30, top + 23, META, CREAM);
+      if (selected) {
+        double check = c.x + c.w / 2 - 32;
+        r.dot(check, top + 24, 18, INK);
+        r.dot(check, top + 24, 16, SUN);
+        u.glyph(CHECK, check, top + 24, 24, 1);
+      }
+      u.txt(t(Opening.NAMES[i]), c.x, py + 64, SUB, selected ? SUN : ICE, true, c.w - 24);
+      u.txt(
+          t(Opening.STYLES[i]) + "   ·   " + time(Opening.LENGTH[i]),
+          c.x,
+          py + 98,
+          BODY,
+          DIM,
+          false,
+          c.w - 24);
+    }
+    Slot auto = l.get(AUTOPLAY);
+    u.toggle(SCORE, Words.SCORE, o.music);
+    u.toggle(AUTOPLAY, Words.AUTOPLAY, !g.calm && o.everyLaunch);
+    u.left(
+        t(g.calm ? Words.NO_AUTOPLAY : Words.SAVED_INTRO),
+        auto.left() + 2,
+        auto.y + 50,
+        META,
+        DIM,
+        false,
+        440);
+    u.button(PREVIEW, Words.PREVIEW, PLAY, true);
+  }
+
   void chart() {
     backdrop(0);
     double x = l.chartLeft, w = l.chartWidth, y = l.chartTop, h = l.chartHeight;
@@ -176,7 +224,8 @@ final class Menus {
         hot == MOTION
             ? Words.MOTION_SUB
             : hot == TIPS ? Words.TIPS_SUB : hot == CONTRAST ? Words.CONTRAST_SUB : Words.AUTO_SAVE;
-    u.txt(t(msg), x, y + 194, META, DIM, false, 560);
+    u.left(t(msg), x - 302, y + 194, META, DIM, false, 402);
+    u.button(FILMS, Words.INTRO, FILM, false);
   }
 
   void volume(Action less, Action more, int amount, String title, int symbol) {
