@@ -51,7 +51,7 @@ final class Battle {
   final Lagoon lagoon;
   final ArrayList<Body> boats = new ArrayList<>();
   final Body harbor = new Body(-28, 369, 0, 4, 1);
-  String message = "";
+  Words message;
   double messageTime;
 
   int armor() {
@@ -272,7 +272,7 @@ final class Battle {
       return;
     }
     if (focus < MIN_DRAW) {
-      message = "稳住炮口  ·  再蓄一会儿";
+      message = Words.TOO_SOON;
       messageTime = .8;
       cancelAim();
       return;
@@ -581,7 +581,7 @@ final class Battle {
             burst(b, 0xffeb9b, 28);
             enemies.remove(j);
             if (mission == Mission.FLAGSHIP && b.kind == 1) {
-              message = armor() == 0 ? "护卫全灭  ·  旗舰破防" : "护卫沉没  ·  旗舰护甲降至 30%";
+              message = armor() == 0 ? Words.NO_ARMOR : Words.WEAK_ARMOR;
               messageTime = 1.6;
             }
             wrecks.add(b);

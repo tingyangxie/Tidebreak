@@ -44,7 +44,7 @@ final class Soundscape implements Battle.Audio {
   private final Random variation;
   private final float[] left = new float[BLOCK], right = new float[BLOCK];
   private long clock;
-  private float master = 0, duck = 1;
+  private float master = 0, duck = 1, effectsGain = 1, wavesGain = 1, effects = 1, waves = 1;
   private int recess;
   private boolean enabled = true;
   private double oldTime, woodTime = 2.3, birdTime = 5.2;
@@ -119,7 +119,11 @@ final class Soundscape implements Battle.Audio {
     }
 
     void add(float[] left, float[] right, float gain) {
-      if (samples == null || gain < .00001f) return;
+      if (samples == null) return;
+      if (gain < .00001f) {
+        if (!loop) samples = null;
+        return;
+      }
       for (int frame = 0; frame < BLOCK; frame++) {
         int j = (int) position;
         float value = samples[j] + (float) (position - j) * (samples[j + 1] - samples[j]);
@@ -173,7 +177,7 @@ final class Soundscape implements Battle.Audio {
     double pitch = .944 + .104 * variation.nextDouble();
     double clarity = 1 / (1 + distance / 208);
     v.set(tracks[id][choice], (float) gain, (float) pan, (float) clarity, (float) pitch);
-    if (id == BROADSIDE || id == SINK || id == THUNDER) recess = 26;
+    if (effectsGain > 0 && (id == BROADSIDE || id == SINK || id == THUNDER)) recess = 26;
     if (touch != null && (id == READY || id == BREAKER)) touch.play(id);
   }
 
@@ -184,6 +188,8 @@ final class Soundscape implements Battle.Audio {
       Arrays.fill(next, 0);
     }
     enabled = g.sound;
+    effectsGain = g.fxVolume / 5f;
+    wavesGain = g.seaVolume / 5f;
     page = g.page;
     Battle b = g.battle;
     boolean night = inGame && b.dive != null;
@@ -231,13 +237,15 @@ final class Soundscape implements Battle.Audio {
     Arrays.fill(left, 0);
     Arrays.fill(right, 0);
     boolean audible = enabled && active;
+    effects += (effectsGain - effects) * .26f;
+    waves += (wavesGain - waves) * .18f;
     if (recess > 0) recess--;
     duck += ((recess > 0 ? .52f : 1f) - duck) * (recess > 0 ? .31f : .04f);
     for (int i = 0; i < beds.length; i++) {
       smooth[i] += (levels[i] - smooth[i]) * (i / 2 == 1 ? .061f : .027f);
-      beds[i].add(left, right, smooth[i] * duck);
+      beds[i].add(left, right, smooth[i] * duck * waves);
     }
-    for (Voice v : voices) v.add(left, right, 1);
+    for (Voice v : voices) v.add(left, right, effects);
     for (int i = 0; i < BLOCK; i++) {
       master += ((audible ? 1 : 0) - master) * .006f;
       out[i * 2] = peak(left[i] * master);

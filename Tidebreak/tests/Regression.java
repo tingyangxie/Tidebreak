@@ -1,5 +1,6 @@
 package io.tidebreak;
 
+import static io.tidebreak.Layout.Action.*;
 import static java.lang.Math.*;
 
 import java.util.HashMap;
@@ -30,22 +31,50 @@ class Regression {
     g.up(5);
   }
 
+  static void tap(Game g, Layout.Action action) {
+    g.layout.arrange();
+    Layout.Slot s = g.layout.get(action);
+    check(s.visible && g.layout.hit(s.x, s.y) == action, "Unreachable " + action + " on " + g.page);
+    tap(g, s.x, s.y);
+  }
+
   static void menu(int w, int h) {
     Memory store = new Memory();
     Game g = new Game(store, i -> {});
     g.w = w;
     g.h = h;
-    double cx = w * .5, cy = h * .5;
     check(!g.calm, "moderate weather by default");
-    tap(g, w - 165, 43);
-    check(g.calm && new Game(store, id -> {}).calm, "motion setting saved");
-    tap(g, w - 51, 43);
+    g.layout.arrange();
+    Layout.Slot button = g.layout.get(SAIL);
+    g.down(5, button.x, button.y);
+    g.down(3, button.x, button.y);
+    g.up(3);
+    check(g.menuPointer == 5 && g.page == Game.Page.HOME, "no secondary click");
+    g.move(5, 2, 12);
+    g.up(5);
+    check(g.page == Game.Page.HOME && g.menuPointer == -1, "drag off cancels");
+    tap(g, LANGUAGE);
+    check(g.english && new Game(store, i -> {}).english, "English choice persists");
+    tap(g, SETTINGS);
+    tap(g, ZH);
+    tap(g, MOTION);
+    tap(g, CONTRAST);
+    tap(g, TIPS);
+    tap(g, FX_LESS);
+    tap(g, SEA_LESS);
+    Game restored = new Game(store, id -> {});
+    check(
+        restored.calm && restored.contrast && !restored.tips && !restored.english,
+        "display settings saved");
+    check(restored.seaVolume == 4 && restored.fxVolume == 4, "volume settings saved");
+    tap(g, MASTER);
     check(!g.sound && !new Game(store, i -> {}).sound, "mute");
-    tap(g, w * .27, cy + 46);
+    tap(g, CLOSE);
+    tap(g, SAIL);
     check(g.page == Game.Page.GUIDE, "intro");
     for (int j = 0; j < Game.LESSONS; j++) {
       check(g.lesson == j, "guide sequence");
-      tap(g, cx + 216, cy + 149);
+      tap(g, NEXT);
     }
     check(g.page == Game.Page.PLAY && g.chapter == 0, "start");
     g.down(7, 110, h - 165);
@@ -84,18 +113,26 @@ class Regression {
     double time = g.battle.time;
     g.tick(.08);
     check(g.battle.time == time && !g.battle.aiming && g.battle.salvos == 1, "pause cancels");
-    tap(g, w - 165, 43);
-    check(!g.calm && g.page == Game.Page.PAUSED, "change motion during pause");
-    tap(g, cx, cy + 24);
+    tap(g, SETTINGS);
+    tap(g, MOTION);
+    tap(g, EN);
+    tap(g, CLOSE);
+    check(
+        g.english && !g.calm && g.page == Game.Page.PAUSED && g.battle.time == time,
+        "settings preserve pause");
+    tap(g, GUIDE);
     g.back();
     check(g.page == Game.Page.PAUSED, "guide returns to pause");
-    tap(g, cx, cy + 152);
-    tap(g, cx + 258, cy + 17);
-    check(g.page == Game.Page.CHART, "locked level");
-    tap(g, cx - 258, cy + 17);
+    tap(g, LEAVE);
+    tap(g, AREA3);
+    Layout.Slot launch = g.layout.get(LAUNCH);
+    tap(g, launch.x, launch.y);
+    check(g.page == Game.Page.CHART && g.region == 2 && !launch.enabled, "locked level preview");
+    tap(g, AREA1);
+    tap(g, LAUNCH);
     for (int i = 0; i < 4000 && g.page == Game.Page.PLAY; i++) g.tick(.05);
     check(g.page == Game.Page.LOST && g.unlocked == 0, "defeat");
-    tap(g, cx + 126, cy + 142);
+    tap(g, PRIMARY);
     check(g.page == Game.Page.PLAY && g.battle.player.hp == 100, "retry");
     for (int stage = 0; stage < 3; stage++) {
       check(g.chapter == stage, "chapter order");
@@ -106,7 +143,7 @@ class Regression {
       }
       check(g.page == (stage == 2 ? Game.Page.COMPLETE : Game.Page.WON), "clear " + stage);
       check(g.stars[stage] > 0 && g.best[stage] > 0, "stars and time");
-      tap(g, cx + 126, cy + 142);
+      tap(g, PRIMARY);
     }
     check(g.page == Game.Page.HOME && new Game(store, i -> {}).unlocked == 2, "persistence");
   }
@@ -245,21 +282,21 @@ class Regression {
   static void night() {
     Memory store = new Memory();
     Game g = new Game(store, id -> {});
-    tap(g, g.w * .27 - 84, g.h / 2. + 118);
+    tap(g, NIGHT);
     check(g.page == Game.Page.GUIDE && g.lesson == Game.NIGHT_LESSON, "salvage guide");
-    tap(g, g.w / 2. + 216, g.h / 2. + 149);
+    tap(g, NEXT);
     check(
         g.page == Game.Page.PLAY && g.night() && g.battle.enemies.isEmpty(),
         "salvage from a fresh profile");
     tap(g, g.w - 100, g.h - 72);
     check(g.battle.dash > 0 && g.battle.salvos == 0, "night boost");
     g.pause();
-    tap(g, g.w / 2., g.h / 2. + 24);
+    tap(g, GUIDE);
     check(g.lesson == Game.NIGHT_LESSON, "night pause has a relevant manual");
-    tap(g, g.w / 2. + 216, g.h / 2. + 149);
+    tap(g, NEXT);
     check(g.page == Game.Page.PAUSED, "night guide returns to pause");
     // A straight dash can land on a northern buoy. Begin the stationary test at spawn.
-    tap(g, g.w / 2., g.h / 2. + 88);
+    tap(g, RESTART);
     Battle b = g.battle;
     check(g.page == Game.Page.PLAY && b.dash == 0, "night restart clears boost");
     for (int k = 0; k < 100; k++) g.tick(.1);
@@ -287,14 +324,14 @@ class Regression {
     check(g.page == Game.Page.WON && g.dives == 1, "night results only once");
     Game saved = new Game(store, id -> {});
     check(saved.dives == 1 && saved.unlocked == 0 && saved.stars[0] == 0, "separate night record");
-    tap(g, g.w / 2. + 126, g.h / 2. + 142);
+    tap(g, PRIMARY);
     check(
         g.page == Game.Page.PLAY
             && g.battle.dive.collected == 0
             && g.battle.dive.layout != b.dive.layout,
         "new relic set");
     g.pause();
-    tap(g, g.w / 2., g.h / 2. + 152);
+    tap(g, LEAVE);
     check(g.page == Game.Page.HOME, "exit expedition");
   }
 

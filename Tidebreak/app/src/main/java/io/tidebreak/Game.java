@@ -16,12 +16,19 @@ final class Game {
     GUIDE,
     PLAY,
     PAUSED,
+    SETTINGS,
     WON,
     LOST,
     COMPLETE
   }
 
   final Store store;
+  final Layout layout = new Layout(this);
+  Layout.Action focus, hover, pressed, recentSetting;
+  double helpUntil;
+  Page settingsFrom = Page.HOME;
+  int menuPointer = -1, region, fxVolume, seaVolume;
+  boolean english, contrast, tips;
   Battle.Audio audio;
   final int[] stars = new int[Mission.CAMPAIGN_SIZE], best = new int[Mission.CAMPAIGN_SIZE];
   Page page = Page.HOME, backPage = Page.HOME;
@@ -51,6 +58,11 @@ final class Game {
   Game(Store store, Battle.Audio audio) {
     this.store = store;
     this.audio = audio;
+    english = store.read("english", 0) == 1;
+    contrast = store.read("highContrast", 0) == 1;
+    tips = store.read("tips", 1) == 1;
+    fxVolume = max(0, min(5, store.read("effectsVolume", 5)));
+    seaVolume = max(0, min(5, store.read("wavesVolume", 5)));
     sound = store.read("sound", 1) == 1;
     calm = store.read("v4-calm", 0) == 1;
     // Keep access to visited seas on upgrade. A longer rescue course needs its own records.
@@ -80,6 +92,8 @@ final class Game {
   }
 
   void resetInput() {
+    hover = focus = pressed = null;
+    menuPointer = -1;
     keys = 0;
     dx = dy = aimX = aimY = 0;
     lastTap = -1;
@@ -91,6 +105,7 @@ final class Game {
   void show(Page next) {
     resetInput();
     page = next;
+    recentSetting = null;
     enteredAt = clock;
     audio.scene(this);
     accumulator = 0;
@@ -126,6 +141,9 @@ final class Game {
       case PLAY:
         pause();
         break;
+      case SETTINGS:
+        show(settingsFrom);
+        break;
       case PAUSED:
         show(Page.PLAY);
         break;
@@ -135,7 +153,8 @@ final class Game {
       case LOST:
       case WON:
       case COMPLETE:
-        show(night() ? Page.HOME : Page.CHART);
+        if (night()) show(Page.HOME);
+        else openChart(chapter);
         break;
       default:
         show(Page.HOME);
@@ -186,103 +205,192 @@ final class Game {
     }
   }
 
-  boolean hit(double x, double y, double cx, double cy, double width, double height) {
-    return abs(x - cx) <= width * .5 && abs(y - cy) <= height * .5;
+  String t(Words word) {
+    return word == null ? "" : english ? word.en : word.zh;
+  }
+
+  int medals() {
+    return stars[0] + stars[1] + stars[2];
+  }
+
+  boolean chartReady() {
+    return store.read("learnedV4", 0) != 0;
+  }
+
+  void openChart(int selection) {
+    region = max(0, min(unlocked, selection));
+    show(Page.CHART);
+  }
+
+  void saveOption(String name, boolean value) {
+    store.write(name, value ? 1 : 0);
+  }
+
+  void language(boolean value) {
+    english = value;
+    saveOption("english", value);
+  }
+
+  void onMenu(Layout.Action id) {
+    if (page == Page.SETTINGS) {
+      recentSetting = id;
+      helpUntil = clock + 3.2;
+    }
+    switch (id) {
+      case SAIL:
+        if (!chartReady()) guide(true);
+        else openChart(unlocked);
+        break;
+      case NIGHT:
+        guide(true);
+        lesson = NIGHT_LESSON;
+        break;
+      case LANGUAGE:
+        language(!english);
+        break;
+      case GUIDE:
+        guide(false);
+        break;
+      case SETTINGS:
+        settingsFrom = page;
+        show(Page.SETTINGS);
+        break;
+      case CLOSE:
+      case BACK:
+        back();
+        break;
+      case PREVIOUS:
+        if (lesson == 0 || lesson == NIGHT_LESSON) back();
+        else lesson--;
+        break;
+      case NEXT:
+        if (lesson == NIGHT_LESSON) {
+          if (autoStart) start(NIGHT);
+          else back();
+        } else if (lesson + 1 < LESSONS) lesson++;
+        else {
+          store.write("learnedV4", 1);
+          if (autoStart && unlocked > 0) openChart(unlocked);
+          else if (autoStart) start(0);
+          else back();
+        }
+        break;
+      case AREA1:
+      case AREA2:
+      case AREA3:
+        region = id.ordinal() - Layout.Action.AREA1.ordinal();
+        break;
+      case LAUNCH:
+        if (region <= unlocked) start(region);
+        break;
+      case PAUSE:
+        pause();
+        break;
+      case RESUME:
+        show(Page.PLAY);
+        break;
+      case RESTART:
+        start(chapter);
+        break;
+      case SECONDARY:
+      case LEAVE:
+        if (night()) show(Page.HOME);
+        else openChart(chapter);
+        break;
+      case PRIMARY:
+        if (page == Page.COMPLETE) show(Page.HOME);
+        else start(page == Page.LOST || night() ? chapter : chapter + 1);
+        break;
+      case ZH:
+      case EN:
+        language(id == Layout.Action.EN);
+        break;
+      case MASTER:
+        sound = !sound;
+        saveOption("sound", sound);
+        break;
+      case MOTION:
+        calm = !calm;
+        saveOption("v4-calm", calm);
+        break;
+      case CONTRAST:
+        contrast = !contrast;
+        saveOption("highContrast", contrast);
+        break;
+      case TIPS:
+        tips = !tips;
+        saveOption("tips", tips);
+        break;
+      case FX_LESS:
+      case FX_MORE:
+        fxVolume = max(0, min(5, fxVolume + (id == Layout.Action.FX_MORE ? 1 : -1)));
+        store.write("effectsVolume", fxVolume);
+        break;
+      case SEA_LESS:
+      case SEA_MORE:
+        seaVolume = max(0, min(5, seaVolume + (id == Layout.Action.SEA_MORE ? 1 : -1)));
+        store.write("wavesVolume", seaVolume);
+        break;
+      default:
+        break;
+    }
+    audio.scene(this);
+    play(Battle.CLICK);
+  }
+
+  /** Keyboard selection and touch release use the same action as a mouse click. */
+  void menuKey(int dx, int dy, int tab, boolean enter) {
+    if (page == Page.PLAY) return;
+    layout.arrange();
+    Layout.Slot s = layout.get(focus);
+    boolean unset = s == null || !s.visible || !s.enabled;
+    if (unset) focus = layout.advance(null, 1);
+    if (enter) {
+      if (focus != null) onMenu(focus);
+      return;
+    }
+    if (tab != 0) {
+      if (!unset || tab < 0) focus = layout.advance(unset ? null : focus, tab);
+    } else if (!unset) focus = layout.towards(focus, dx, dy);
+    hover = null;
+  }
+
+  void pointerMenu(double x, double y) {
+    layout.arrange();
+    hover = layout.hit(x, y);
+    focus = null;
   }
 
   void down(int id, double x, double y) {
-    double cx = w * .5, cy = h * .5;
-    if ((page == Page.HOME || page == Page.PAUSED) && hit(x, y, w - 51, 43, 80, 70)) {
-      sound = !sound;
-      store.write("sound", sound ? 1 : 0);
-      audio.scene(this);
-      play(Battle.CLICK);
+    layout.arrange();
+    Layout.Action choice = layout.hit(x, y);
+    if (page != Page.PLAY) {
+      if (menuPointer != -1 || choice == null) return;
+      pressed = hover = choice;
+      menuPointer = id;
+      focus = null;
       return;
     }
-    if ((page == Page.HOME || page == Page.PAUSED) && hit(x, y, w - 165, 43, 136, 56)) {
-      calm = !calm;
-      store.write("v4-calm", calm ? 1 : 0);
-      play(Battle.CLICK);
+    if (battle.ended) return;
+    if (choice == Layout.Action.PAUSE) {
+      onMenu(choice);
       return;
     }
-    if (page == Page.PLAY) {
-      if (battle.ended) return;
-      if (hit(x, y, w - 50, 42, 84, 76)) {
-        pause();
-        play(Battle.CLICK);
-      } else if (hypot(x - boostX(), y - (h - 72)) <= 46) battle.boost();
-      else if (desktop) {
-        if (!night() && trigger == -1) {
-          trigger = MOUSE;
-          pointer(x, y);
-        }
-      } else if (!night() && hypot(x - (w - 110), y - (h - 105)) <= 108 && trigger == -1) {
-        trigger = id;
-        move(id, x, y);
-      } else if (x < cx && stick == -1) {
-        stick = id;
-        stickStart = clock;
-        movedStick = false;
-        move(id, x, y);
+    if (hypot(x - boostX(), y - (h - 72)) <= 46) battle.boost();
+    else if (desktop) {
+      if (!night() && trigger == -1) {
+        trigger = MOUSE;
+        pointer(x, y);
       }
-      return;
+    } else if (!night() && hypot(x - (w - 110), y - (h - 105)) <= 108 && trigger == -1) {
+      trigger = id;
+      move(id, x, y);
+    } else if (x < w * .5 && stick == -1) {
+      stick = id;
+      stickStart = clock;
+      movedStick = false;
+      move(id, x, y);
     }
-    Page old = page;
-    switch (page) {
-      case HOME:
-        if (hit(x, y, w * .27, cy + 46, 320, 60)) {
-          if (store.read("learnedV4", 0) == 0) guide(true);
-          else show(Page.CHART);
-        } else if (hit(x, y, w * .27 - 84, cy + 118, 152, 54)) {
-          guide(true);
-          lesson = NIGHT_LESSON;
-        } else if (hit(x, y, w * .27 + 84, cy + 118, 152, 54)) guide(false);
-        break;
-      case CHART:
-        if (hit(x, y, 64, 45, 100, 62)) back();
-        else if (hit(x, y, w - 74, 45, 124, 62)) guide(false);
-        else
-          for (int i = 0; i <= unlocked; i++)
-            if (hit(x, y, cx + (i - 1) * 258, cy + 17, 234, 300)) start(i);
-        break;
-      case GUIDE:
-        if (hit(x, y, cx + 324, cy - 174, 66, 62)) back();
-        else if (hit(x, y, cx - 220, cy + 149, 166, 54)) {
-          if (lesson == 0 || lesson == NIGHT_LESSON) back();
-          else lesson--;
-          play(Battle.CLICK);
-        } else if (hit(x, y, cx + 216, cy + 149, 180, 54)) {
-          if (lesson == NIGHT_LESSON) {
-            if (autoStart) start(NIGHT);
-            else back();
-          } else if (lesson + 1 < LESSONS) {
-            lesson++;
-            play(Battle.CLICK);
-          } else {
-            store.write("learnedV4", 1);
-            if (autoStart && unlocked > 0) show(Page.CHART);
-            else if (autoStart) start(0);
-            else back();
-          }
-        }
-        break;
-      case PAUSED:
-        if (hit(x, y, cx, cy - 40, 258, 52)) show(Page.PLAY);
-        else if (hit(x, y, cx, cy + 24, 258, 52)) guide(false);
-        else if (hit(x, y, cx, cy + 88, 258, 52)) start(chapter);
-        else if (hit(x, y, cx, cy + 152, 258, 52)) show(night() ? Page.HOME : Page.CHART);
-        break;
-      case LOST:
-      case WON:
-      case COMPLETE:
-        if (hit(x, y, cx - 126, cy + 142, 222, 54)) show(night() ? Page.HOME : Page.CHART);
-        else if (hit(x, y, cx + 126, cy + 142, 222, 54)) {
-          if (page == Page.COMPLETE) show(Page.HOME);
-          else start(page == Page.LOST || night() ? chapter : chapter + 1);
-        }
-        break;
-    }
-    if (old != page) play(Battle.CLICK);
   }
 
   // Desktop and emulator share keyboard controls. Pointer input takes priority.
@@ -304,6 +412,10 @@ final class Game {
   }
 
   void pointer(double x, double y) {
+    if (page != Page.PLAY) {
+      pointerMenu(x, y);
+      return;
+    }
     mouseX = x;
     mouseY = y;
     if (trigger != MOUSE || page != Page.PLAY) return;
@@ -337,6 +449,10 @@ final class Game {
   }
 
   void move(int id, double x, double y) {
+    if (id == menuPointer) {
+      pointerMenu(x, y);
+      return;
+    }
     if (id == trigger) {
       if (desktop) pointer(x, y);
       else aimVector(x - (w - 110), y - (h - 105));
@@ -350,6 +466,14 @@ final class Game {
   }
 
   void up(int id) {
+    if (id == menuPointer) {
+      Layout.Action picked = pressed;
+      pressed = null;
+      menuPointer = -1;
+      if (picked != null && hover == picked) onMenu(picked);
+      if (!desktop) hover = null;
+      return;
+    }
     if (id == stick) {
       if (clock - stickStart < .22 && !movedStick) {
         if (clock - lastTap < .32) {

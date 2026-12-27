@@ -8,7 +8,7 @@ import java.util.Random;
 /** Optional quiet voyage. A stopped ship operates its winch automatically inside a search ring. */
 final class Dive {
   static final int[][] ANCHORS = {{-494, -227}, {401, -292}, {485, 181}, {-378, 154}, {-63, -142}};
-  static final String[] NAMES = {"黄铜六分仪", "月光珍珠", "翡翠王冠"};
+  static final Words[] NAMES = {Words.RELIC1, Words.RELIC2, Words.RELIC3};
   static final double DISTANCE = 54, WINCH_SECONDS = 1.15;
   final Site[] sites = new Site[NAMES.length];
   int collected, layout;
@@ -73,7 +73,7 @@ final class Dive {
         point.recovered = true;
         point.rise = 1.4;
         collected++;
-        b.message = "打捞成功  ·  " + NAMES[point.icon];
+        b.message = NAMES[point.icon];
         b.messageTime = 1.65;
         b.sound.play(WINCH);
         b.burst(new Body(point.x, point.y, 0, 0, 1), 0xc5ffdd, 15);

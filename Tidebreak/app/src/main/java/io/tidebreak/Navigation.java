@@ -30,8 +30,8 @@ final class Navigation {
   }
 
   void draw(Battle b) {
-    x = r.w - 106;
-    y = 136;
+    x = r.w - 108;
+    y = 144;
     Body player = b.player;
     opacity = 1;
     for (Body enemy : b.enemies) clearSight(enemy.x, enemy.y);
@@ -42,7 +42,7 @@ final class Navigation {
       clearSight(b.harbor.x, b.harbor.y);
     if (b.level == 2 && b.stormTimer < 1.6) clearSight(b.stormX, b.stormY);
     // One translucent fill keeps a ship visible below the chart, including on narrow displays.
-    r.box(x - 84, y - 54, 168, 108, fade(0xe6042031));
+    r.box(x - 84, y - 54, 168, 108, fade(r.game.contrast ? 0xff061728 : 0xe6042031));
     int frame = fade(0xc0578d9a);
     for (int i = -1; i <= 1; i += 2) {
       r.line(x - 82, y + i * 54, x + 82, y + i * 54, 2, frame);

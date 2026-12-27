@@ -16,6 +16,13 @@ public final class Desktop extends JPanel implements Surface {
   final BufferedImage[] art = new BufferedImage[IMAGES.length];
   final Soundscape mixer;
   final Game game;
+  final Font[][] type = new Font[2][96];
+  private String windowName;
+
+  Font font(double size, boolean bold) {
+    return type[bold ? 1 : 0][max(1, min(95, px(size)))];
+  }
+
   final Renderer renderer;
   final boolean[] pressed = new boolean[512];
   Graphics2D g;
@@ -51,6 +58,14 @@ public final class Desktop extends JPanel implements Surface {
   }
 
   Desktop() throws Exception {
+    for (int i = 0; i < 2; i++) {
+      try (InputStream stream =
+          getClass().getResourceAsStream(i == 0 ? "/fonts/Medium.ttf" : "/fonts/Bold.ttf")) {
+        Font base = Font.createFont(Font.TRUETYPE_FONT, stream);
+        for (int j = 1; j < type[i].length; j++) type[i][j] = base.deriveFont((float) j);
+      }
+    }
+    setFocusTraversalKeysEnabled(false);
     String[] names = IMAGES;
     for (int i = 0; i < art.length; i++)
       art[i] = ImageIO.read(getClass().getResource("/" + names[i] + ".png"));
@@ -152,6 +167,32 @@ public final class Desktop extends JPanel implements Surface {
       game.back();
       return;
     }
+    if (game.page != Game.Page.PLAY) {
+      if (down) {
+        switch (k) {
+          case KeyEvent.VK_TAB:
+            game.menuKey(0, 0, pressed[KeyEvent.VK_SHIFT] ? -1 : 1, false);
+            break;
+          case KeyEvent.VK_LEFT:
+            game.menuKey(-1, 0, 0, false);
+            break;
+          case KeyEvent.VK_RIGHT:
+            game.menuKey(1, 0, 0, false);
+            break;
+          case KeyEvent.VK_UP:
+            game.menuKey(0, -1, 0, false);
+            break;
+          case KeyEvent.VK_DOWN:
+            game.menuKey(0, 1, 0, false);
+            break;
+          case KeyEvent.VK_ENTER:
+          case KeyEvent.VK_SPACE:
+            game.menuKey(0, 0, 0, true);
+            break;
+        }
+      }
+      return;
+    }
     int bit =
         switch (k) {
           case KeyEvent.VK_A, KeyEvent.VK_LEFT -> 1;
@@ -178,7 +219,18 @@ public final class Desktop extends JPanel implements Surface {
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     g.setRenderingHint(
         RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-    int cursor = game.page == Game.Page.PLAY ? Cursor.CROSSHAIR_CURSOR : Cursor.DEFAULT_CURSOR;
+    g.setRenderingHint(
+        RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+    g.setRenderingHint(
+        RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    if (windowName != game.t(Words.WINDOW)) {
+      windowName = game.t(Words.WINDOW);
+      if (SwingUtilities.getWindowAncestor(this) instanceof JFrame f) f.setTitle(windowName);
+    }
+    int cursor =
+        game.page == Game.Page.PLAY
+            ? Cursor.CROSSHAIR_CURSOR
+            : game.hover != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR;
     if (getCursor().getType() != cursor) setCursor(Cursor.getPredefinedCursor(cursor));
     renderer.draw(this);
     g.dispose();
@@ -199,6 +251,14 @@ public final class Desktop extends JPanel implements Surface {
 
   public void pop() {
     g.setTransform(stack.pop());
+  }
+
+  // Keep adjoining step edges on the same physical pixel at fractional window scales.
+  @Override
+  public void slab(double x, double y, double w, double h, double cut, int color) {
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+    Surface.super.slab(x, y, w, h, cut, color);
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
   }
 
   public void sector(double x, double y, double r, double a, double half, int color) {
@@ -228,12 +288,18 @@ public final class Desktop extends JPanel implements Surface {
     g.draw(new Line2D.Double(x, y, u, v));
   }
 
+  public double measure(String text, double size, boolean bold) {
+    return font(size, bold).getStringBounds(text, g.getFontRenderContext()).getWidth();
+  }
+
   public void text(String text, double x, double y, double z, int color, boolean bold) {
     g.setColor(new Color(color, true));
-    g.setFont(new Font("Dialog", bold ? Font.BOLD : Font.PLAIN, px(z)));
+    g.setFont(font(z, bold));
     FontMetrics m = g.getFontMetrics();
     g.drawString(
-        text, px(x - m.stringWidth(text) / 2.), px(y + (m.getAscent() - m.getDescent()) * .5));
+        text,
+        (float) (x - measure(text, z, bold) * .5),
+        (float) (y + (m.getAscent() - m.getDescent()) * .5));
   }
 
   public void image(int i, int sx, int sy, int sw, int sh, double x, double y, double w, double h) {
@@ -258,10 +324,7 @@ public final class Desktop extends JPanel implements Surface {
     SwingUtilities.invokeLater(
         () -> {
           try {
-            JFrame f =
-                new JFrame(
-                    "Tidebreak    |    WASD / 方向键 掌舵     左键蓄瞄，松开发射     右键取消     空格冲刺     Esc"
-                        + " 暂停或返回");
+            JFrame f = new JFrame("Tidebreak");
             Desktop panel = new Desktop();
             f.setContentPane(panel);
             f.pack();

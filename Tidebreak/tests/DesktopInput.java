@@ -87,6 +87,28 @@ public final class DesktopInput {
     panel.setSize(1440, 810);
     Game game = panel.game;
     game.sound = false;
+    draw(panel, 1440, 810);
+    key(panel, KeyEvent.VK_TAB, true);
+    key(panel, KeyEvent.VK_TAB, false);
+    if (game.focus != Layout.Action.SAIL) throw new AssertionError("Initial keyboard selection");
+    key(panel, KeyEvent.VK_DOWN, true);
+    key(panel, KeyEvent.VK_DOWN, false);
+    if (game.focus != Layout.Action.NIGHT) throw new AssertionError("Directional focus");
+    key(panel, KeyEvent.VK_ENTER, true);
+    key(panel, KeyEvent.VK_ENTER, false);
+    if (game.lesson != Game.NIGHT_LESSON || game.page != Game.Page.GUIDE)
+      throw new AssertionError("Keyboard activation");
+    key(panel, KeyEvent.VK_ESCAPE, true);
+    key(panel, KeyEvent.VK_ESCAPE, false);
+    if (game.page != Game.Page.HOME) throw new AssertionError("Back from guide");
+    pointer(panel, MouseEvent.MOUSE_PRESSED, 1308, 72, MouseEvent.BUTTON1);
+    pointer(panel, MouseEvent.MOUSE_RELEASED, 1200, 350, MouseEvent.BUTTON1);
+    if (game.page != Game.Page.HOME) throw new AssertionError("Release elsewhere");
+    pointer(panel, MouseEvent.MOUSE_PRESSED, 1308, 72, MouseEvent.BUTTON1);
+    pointer(panel, MouseEvent.MOUSE_RELEASED, 1308, 72, MouseEvent.BUTTON1);
+    if (game.page != Game.Page.SETTINGS) throw new AssertionError("Scaled pointer");
+    key(panel, KeyEvent.VK_ESCAPE, true);
+    key(panel, KeyEvent.VK_ESCAPE, false);
     game.start(0);
     draw(panel, 1440, 810);
     key(panel, KeyEvent.VK_UP, true);
@@ -114,6 +136,7 @@ public final class DesktopInput {
     if (game.page != Game.Page.PAUSED || game.battle.aiming) throw new AssertionError("Focus loss");
     System.out.println("Swing input and focus checks passed.");
     stableCamera(panel);
+    new VisualCheck(panel).run();
   }
 
   public static void main(String[] args) {

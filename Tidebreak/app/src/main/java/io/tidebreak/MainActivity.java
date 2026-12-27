@@ -68,6 +68,26 @@ public final class MainActivity extends Activity {
 
   @Override
   public boolean dispatchKeyEvent(KeyEvent e) {
+    if (e.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) {
+      if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) board.game.back();
+      return true;
+    }
+    if (board.game.page != Game.Page.PLAY) {
+      int key = e.getKeyCode();
+      boolean accept =
+          key == KeyEvent.KEYCODE_ENTER
+              || key == KeyEvent.KEYCODE_SPACE
+              || key == KeyEvent.KEYCODE_DPAD_CENTER;
+      int x = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+      int y = key == KeyEvent.KEYCODE_DPAD_UP ? -1 : key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
+      int tab = key == KeyEvent.KEYCODE_TAB ? (e.isShiftPressed() ? -1 : 1) : 0;
+      if (accept || x != 0 || y != 0 || tab != 0) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+          board.game.menuKey(x, y, tab, accept);
+        }
+        return true;
+      }
+    }
     int bit =
         switch (e.getKeyCode()) {
           case KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_DPAD_LEFT -> 1;
@@ -127,6 +147,8 @@ public final class MainActivity extends Activity {
   }
 
   final class Board extends View implements Surface {
+    final Typeface regular = Typeface.createFromAsset(getAssets(), "fonts/Medium.ttf");
+    final Typeface strong = Typeface.createFromAsset(getAssets(), "fonts/Bold.ttf");
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint pixels = new Paint();
     final Rect source = new Rect();
@@ -283,9 +305,15 @@ public final class MainActivity extends Activity {
       paint.setStyle(Paint.Style.FILL);
     }
 
+    public double measure(String text, double size, boolean bold) {
+      paint.setTextSize((float) size);
+      paint.setTypeface(bold ? strong : regular);
+      return paint.measureText(text);
+    }
+
     public void text(String str, double x, double y, double z, int color, boolean bold) {
       paint.setColor(color);
-      paint.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+      paint.setTypeface(bold ? strong : regular);
       paint.setTextSize((float) z);
       paint.setTextAlign(Paint.Align.CENTER);
       canvas.drawText(str, (float) x, (float) y - (paint.ascent() + paint.descent()) * .5f, paint);

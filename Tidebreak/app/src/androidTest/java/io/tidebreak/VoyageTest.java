@@ -1,6 +1,7 @@
 package io.tidebreak;
 
 import static android.os.SystemClock.sleep;
+import static io.tidebreak.Layout.Action.*;
 import static java.lang.Math.*;
 
 import android.app.Activity;
@@ -19,7 +20,7 @@ public class VoyageTest extends Instrumentation {
   long downTime;
   int w, h;
   float scale;
-  boolean capture;
+  boolean capture, english, tour;
   Tap audio;
   long origin;
 
@@ -78,6 +79,8 @@ public class VoyageTest extends Instrumentation {
   public void onCreate(Bundle args) {
     super.onCreate(args);
     capture = args != null && "yes".equals(args.getString("capture"));
+    english = args != null && "yes".equals(args.getString("english"));
+    tour = args != null && "yes".equals(args.getString("tour"));
     start();
   }
 
@@ -103,24 +106,57 @@ public class VoyageTest extends Instrumentation {
       origin = SystemClock.elapsedRealtime();
       board.mixer.device = audio;
       expect(Game.Page.HOME);
-      tap(w * .27, h / 2. + 46);
+      if (english != game.english) tap(LANGUAGE);
+      if (tour) {
+        sleep(1100);
+        tap(SETTINGS);
+        sleep(950);
+        tap(english ? ZH : EN);
+        sleep(800);
+        tap(SEA_LESS);
+        tap(FX_LESS);
+        sleep(920);
+        tap(SEA_MORE);
+        tap(FX_MORE);
+        tap(CONTRAST);
+        sleep(600);
+        tap(CLOSE);
+        sleep(900);
+        tap(LANGUAGE);
+        sleep(940);
+      }
+      if (game.english != english) throw new AssertionError("Language toggle");
+      tap(SAIL);
       if (game.page == Game.Page.CHART) {
-        tap(w - 74, 45);
+        tap(GUIDE);
       }
       for (int i = 0; i < Game.LESSONS; i++) {
         expect(Game.Page.GUIDE);
         sleep(1100);
-        tap(w / 2. + 216, h / 2. + 149);
+        tap(NEXT);
       }
-      if (game.page == Game.Page.CHART) tap(w / 2. - 258, h / 2. + 17);
+      if (game.page == Game.Page.CHART) {
+        tap(AREA1);
+        tap(LAUNCH);
+      }
       for (int i = 0; i < 3; i++) {
         expect(Game.Page.PLAY);
         if (i == 0) {
           sleep(900);
-          tap(w - 50, 43);
+          tap(PAUSE);
           expect(Game.Page.PAUSED);
           sleep(1150);
-          tap(w / 2., h / 2. - 40);
+          if (tour) {
+            double t = game.battle.time;
+            tap(SETTINGS);
+            tap(english ? ZH : EN);
+            sleep(600);
+            tap(CLOSE);
+            expect(Game.Page.PAUSED);
+            if (game.battle.time != t) throw new AssertionError("Combat ran behind settings");
+            sleep(900);
+          }
+          tap(RESUME);
         }
         sail(i);
         expect(i == 2 ? Game.Page.COMPLETE : Game.Page.WON);
@@ -137,25 +173,34 @@ public class VoyageTest extends Instrumentation {
                 + ", hits "
                 + game.battle.hits);
         sleep(950);
-        tap(w / 2. + 126, h / 2. + 142);
+        tap(PRIMARY);
       }
       expect(Game.Page.HOME);
-      tap(w * .27, h / 2. + 46);
+      tap(SAIL);
       expect(Game.Page.CHART);
       sleep(900);
-      tap(64, 45);
+      if (tour) {
+        tap(AREA2);
+        sleep(1120);
+        tap(AREA1);
+        sleep(1160);
+        tap(AREA3);
+        sleep(960);
+      }
+      tap(BACK);
+      if (english != game.english) tap(LANGUAGE);
       expect(Game.Page.HOME);
-      tap(w * .27 - 84, h / 2. + 118);
+      tap(NIGHT);
       expect(Game.Page.GUIDE);
       sleep(1000);
-      tap(w / 2. + 216, h / 2. + 149);
+      tap(NEXT);
       expect(Game.Page.PLAY);
       sailNight();
       expect(Game.Page.WON);
       result.putInt("relics", game.battle.dive.collected);
       result.putInt("expeditions", game.dives);
       sleep(1200);
-      tap(w / 2. - 126, h / 2. + 142);
+      tap(SECONDARY);
       expect(Game.Page.HOME);
       sleep(650);
       stopTap();
@@ -174,11 +219,15 @@ public class VoyageTest extends Instrumentation {
     if (game.page != page) throw new AssertionError("Expected " + page + " but got " + game.page);
   }
 
-  void tap(double x, double y) {
+  void tap(Layout.Action action) {
     runOnMainSync(
         () -> {
-          send(MotionEvent.ACTION_DOWN, x, y);
-          send(MotionEvent.ACTION_UP, x, y);
+          game.layout.arrange();
+          Layout.Slot slot = game.layout.get(action);
+          if (!slot.enabled || !slot.visible)
+            throw new AssertionError("No " + action + " on " + game.page);
+          send(MotionEvent.ACTION_DOWN, slot.x, slot.y);
+          send(MotionEvent.ACTION_UP, slot.x, slot.y);
         });
     sleep(220);
   }

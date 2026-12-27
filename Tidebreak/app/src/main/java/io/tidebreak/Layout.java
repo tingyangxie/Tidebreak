@@ -1,0 +1,207 @@
+package io.tidebreak;
+
+import static io.tidebreak.Layout.Action.*;
+import static java.lang.Math.*;
+
+/** Logical units. A control has exactly one rectangle for drawing, touch and keyboard focus. */
+final class Layout {
+  static final int GRID = 8,
+      HALF = GRID / 2,
+      EDGE = GRID * 3,
+      GUTTER = GRID * 2,
+      PAD = GRID * 3,
+      ROW = GRID * 8,
+      BUTTON = GRID * 7;
+
+  enum Action {
+    SAIL,
+    NIGHT,
+    GUIDE,
+    SETTINGS,
+    LANGUAGE,
+    FILMS,
+    BACK,
+    CLOSE,
+    PREVIOUS,
+    NEXT,
+    AREA1,
+    AREA2,
+    AREA3,
+    LAUNCH,
+    RESUME,
+    RESTART,
+    LEAVE,
+    PRIMARY,
+    SECONDARY,
+    ZH,
+    EN,
+    MASTER,
+    SEA_LESS,
+    SEA_MORE,
+    FX_LESS,
+    FX_MORE,
+    MOTION,
+    TIPS,
+    CONTRAST,
+    PAUSE
+  }
+
+  static final Action[] SEAS = {AREA1, AREA2, AREA3};
+  static final double[][] PORTS = {{.196, .60}, {.486, .264}, {.805, .555}};
+
+  static final class Slot {
+    final Action id;
+    double x, y, w, h;
+    boolean visible, enabled;
+
+    Slot(Action id) {
+      this.id = id;
+    }
+
+    boolean contains(double a, double b) {
+      return visible && enabled && abs(a - x) <= w * .5 && abs(b - y) <= h * .5;
+    }
+
+    double left() {
+      return x - w * .5;
+    }
+
+    double top() {
+      return y - h * .5;
+    }
+  }
+
+  private final Game g;
+  private final Slot[] slots = new Slot[Action.values().length];
+  private final Slot[] order = new Slot[slots.length];
+  int count;
+  double cx, cy, chartWidth, chartLeft, chartTop, chartHeight, sideX, homeX;
+
+  Layout(Game game) {
+    g = game;
+    for (Action key : Action.values()) slots[key.ordinal()] = new Slot(key);
+  }
+
+  private Slot put(Action id, double x, double y, double width, double height) {
+    Slot s = get(id);
+    s.x = x;
+    s.y = y;
+    s.w = width;
+    s.h = height;
+    s.visible = s.enabled = true;
+    order[count++] = s;
+    return s;
+  }
+
+  Slot get(Action action) {
+    return action == null ? null : slots[action.ordinal()];
+  }
+
+  Slot item(int i) {
+    return order[i];
+  }
+
+  Action hit(double x, double y) {
+    for (int i = 0; i < count; i++) if (order[i].contains(x, y)) return order[i].id;
+    return null;
+  }
+
+  Action advance(Action id, int delta) {
+    int i = 0;
+    while (i < count && order[i].id != id) i++;
+    if (i == count) i = delta > 0 ? -1 : 0;
+    for (int j = 0; j < count; j++) {
+      i = (i + delta + count) % count;
+      if (order[i].enabled) return order[i].id;
+    }
+    return null;
+  }
+
+  Action towards(Action id, int dx, int dy) {
+    Slot p = get(id), best = null;
+    if (p == null || !p.visible) return advance(null, 1);
+    double score = Double.MAX_VALUE;
+    for (int j = 0; j < count; j++) {
+      Slot q = order[j];
+      if (!q.enabled) continue;
+      double u = q.x - p.x, v = q.y - p.y, d = u * dx + v * dy;
+      if (d < 1) continue;
+      double deviation = abs(v * dx - u * dy);
+      double f = d + deviation * 2 + deviation * deviation / d;
+      if (f < score) {
+        score = f;
+        best = q;
+      }
+    }
+    return best != null ? best.id : id;
+  }
+
+  void arrange() {
+    for (int j = 0; j < count; j++) order[j].visible = false;
+    count = 0;
+    int w = g.w, h = g.h;
+    cx = w * .5;
+    cy = h * .5;
+    switch (g.page) {
+      case HOME:
+        homeX = round(max(232, min(.275 * w, 388)) / HALF) * HALF;
+        int primary = 45 * GRID, secondary = (primary - GUTTER) / 2;
+        put(SAIL, homeX, cy + 36, primary, ROW);
+        put(NIGHT, homeX - (secondary + GUTTER) / 2, cy + 112, secondary, BUTTON);
+        put(GUIDE, homeX + (secondary + GUTTER) / 2, cy + 112, secondary, BUTTON);
+        // Opening gallery follows the secondary actions.
+        put(LANGUAGE, w - 216, 48, 96, BUTTON);
+        put(SETTINGS, w - 88, 48, 128, BUTTON);
+        break;
+      case CHART:
+        double total = min(w - 2 * EDGE, 1104);
+        chartWidth = total - 304 - GUTTER;
+        chartHeight = min(h - 160, 480);
+        chartTop = cy - chartHeight / 2 + 8;
+        chartLeft = cx - total / 2;
+        sideX = chartLeft + chartWidth + GUTTER + 152;
+        for (int i = 0; i < 3; i++)
+          put(
+              SEAS[i],
+              chartLeft + PORTS[i][0] * chartWidth,
+              chartTop + PORTS[i][1] * chartHeight + 13,
+              144,
+              112);
+        put(LAUNCH, sideX, chartTop + chartHeight - 48, 256, 56).enabled = g.region <= g.unlocked;
+        put(GUIDE, w - 100, 48, 152, BUTTON);
+        put(BACK, 84, 48, 120, BUTTON);
+        break;
+      case GUIDE:
+        put(NEXT, cx + 254, cy + 166, 212, BUTTON);
+        put(PREVIOUS, cx - 266, cy + 166, 188, BUTTON);
+        put(CLOSE, cx + 340, cy - 176, BUTTON, BUTTON);
+        break;
+      case PLAY:
+        put(PAUSE, w - 48, 48, BUTTON, BUTTON);
+        break;
+      case PAUSED:
+        put(RESUME, cx + 160, cy - 112, 264, BUTTON);
+        put(GUIDE, cx + 160, cy - 44, 264, BUTTON);
+        put(SETTINGS, cx + 160, cy + 24, 264, BUTTON);
+        put(RESTART, cx + 160, cy + 92, 264, BUTTON);
+        put(LEAVE, cx + 160, cy + 160, 264, BUTTON);
+        break;
+      case SETTINGS:
+        put(ZH, cx + 92, cy - 116, 128, BUTTON);
+        put(EN, cx + 228, cy - 116, 128, BUTTON);
+        put(MASTER, cx - 176, cy - 116, 232, BUTTON);
+        put(FX_LESS, cx - 264, cy - 8, BUTTON, BUTTON);
+        put(FX_MORE, cx - 44, cy - 8, BUTTON, BUTTON);
+        put(SEA_LESS, cx - 264, cy + 104, BUTTON, BUTTON);
+        put(SEA_MORE, cx - 44, cy + 104, BUTTON, BUTTON);
+        put(MOTION, cx + 160, cy - 42, 264, BUTTON);
+        put(TIPS, cx + 160, cy + 32, 264, BUTTON);
+        put(CONTRAST, cx + 160, cy + 106, 264, BUTTON);
+        put(CLOSE, cx + 300, cy - 189, BUTTON, BUTTON);
+        break;
+      default:
+        put(PRIMARY, cx + 142, cy + 160, 256, 56);
+        put(SECONDARY, cx - 142, cy + 160, 256, 56);
+    }
+  }
+}
