@@ -82,6 +82,68 @@ public final class DesktopInput {
     System.out.println("Four scenes verified at 4:3, 16:9 and 19.5:9 with damped camera tracking.");
   }
 
+  // Freeze the water and rigging at the boundary. Even a one-frame tint or a changed crop
+  // should fail, including when only the artwork extends under a cutout.
+  static void landfall(Desktop d) {
+    Game g = d.game;
+    int checked = 0;
+    for (int[] shape :
+        new int[][] {{864, 648, 0, 0}, {960, 540, 0, 0}, {1102, 540, 68, 0}, {1120, 540, 0, 82}}) {
+      for (boolean english : new boolean[] {true, false}) {
+        int w = shape[0], h = shape[1];
+        d.renderer.insets(shape[2], 0, shape[3], 0);
+        g.english = english;
+        g.calm = false;
+        g.opening.from = Game.Page.HOME;
+        g.opening.style = Opening.GALE;
+        g.opening.start(false);
+        for (int i = 1; i < Opening.LENGTH[Opening.GALE] * Opening.FPS; i++) g.tick(Battle.STEP);
+        BufferedImage last = draw(d, w, h);
+        g.opening.advance(Battle.STEP);
+        if (g.page != Game.Page.HOME) throw new AssertionError("Menu is not active");
+        BufferedImage live = draw(d, w, h);
+        for (int y = 0; y < h; y++)
+          for (int x = 0; x < w; x++) {
+            if (last.getRGB(x, y) != live.getRGB(x, y))
+              throw new AssertionError("Handoff changed at " + x + "," + y + " for " + w + "x" + h);
+            checked++;
+          }
+        for (int i = 0; i < 7; i++) g.tick(.1);
+        BufferedImage after = draw(d, w, h);
+        g.layout.arrange();
+        Layout.Slot sail = g.layout.get(Layout.Action.SAIL);
+        int bx = (int) sail.x, by = (int) sail.y;
+        int changes = 0;
+        for (int x = bx - 135; x <= bx + 135; x++) {
+          if (live.getRGB(x, by + 15) != after.getRGB(x, by + 15)) changes++;
+        }
+        if (changes < 220) throw new AssertionError("No live controls");
+        pointer(d, MouseEvent.MOUSE_PRESSED, bx, by, MouseEvent.BUTTON1);
+        pointer(d, MouseEvent.MOUSE_RELEASED, bx, by, MouseEvent.BUTTON1);
+        if (g.page != Game.Page.CHART && g.page != Game.Page.GUIDE)
+          throw new AssertionError("Start was not clickable after the credits");
+        g.show(Game.Page.HOME);
+      }
+    }
+    d.renderer.insets(0, 0, 0, 0);
+    // Exercise Swing's translated thumbnail clips, which a text-only layout check cannot see.
+    g.show(Game.Page.GALLERY);
+    for (int j = 0; j < 10; j++) g.tick(.04);
+    BufferedImage gallery = draw(d, 864, 540);
+    for (Layout.Action id : Layout.FILM_OPTIONS) {
+      Layout.Slot card = g.layout.get(id);
+      int count = 0;
+      for (int y = (int) card.y + 46; y < (int) card.y + 81; y++) {
+        for (int x = (int) card.x - 77; x < (int) card.x + 77; x++) {
+          if ((gallery.getRGB(x, y) >> 16 & 255) > 176) count++;
+        }
+      }
+      if (count < 84) throw new AssertionError("Cropped film card " + id);
+    }
+    System.out.println(
+        checked + " identical pixels over 8 landings, all live buttons and film cards visible.");
+  }
+
   static void run() throws Exception {
     Game.Store memory =
         new Game.Store() {
@@ -156,6 +218,7 @@ public final class DesktopInput {
     if (game.page != Game.Page.PAUSED || game.battle.aiming) throw new AssertionError("Focus loss");
     System.out.println("Swing input and focus checks passed.");
     stableCamera(panel);
+    landfall(panel);
     new VisualCheck(panel).run();
   }
 

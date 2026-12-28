@@ -18,6 +18,8 @@ final class VisualCheck implements Surface {
   final ArrayList<Rectangle2D> boxes = new ArrayList<>();
   final ArrayList<String> labels = new ArrayList<>();
   int pages, strings, shots;
+  boolean hero, rival;
+  double currentAlpha = 1, layer = 1;
   final ArrayDeque<AffineTransform> stack = new ArrayDeque<>();
   AffineTransform view = new AffineTransform();
 
@@ -59,6 +61,7 @@ final class VisualCheck implements Surface {
 
   public void alpha(double f) {
     verify(f >= 0 && f <= 1, "Opacity");
+    currentAlpha = f;
   }
 
   public void push(double x, double y, double angle) {
@@ -66,6 +69,15 @@ final class VisualCheck implements Surface {
     stack.push(new AffineTransform(view));
     view.translate(x, y);
     view.rotate(angle);
+  }
+
+  public void mirror() {
+    view.scale(-1, 1);
+  }
+
+  public void opacity(double amount) {
+    verify(amount >= 0 && amount <= 1, "Layer opacity");
+    layer = amount;
   }
 
   public void scale(double k) {
@@ -93,6 +105,10 @@ final class VisualCheck implements Surface {
   public void shade(double x, double y, double w, double h, int a, int b, boolean v) {}
 
   public void image(int id, int x, int y, int w, int h, double u, double v, double a, double b) {
+    if (currentAlpha * layer > .05) {
+      if (id == CLIPPER || id == GUNSHIPS && y < 384) hero = true;
+      if (id == GUNSHIPS && y >= 384) rival = true;
+    }
     verify(
         x >= 0
             && y >= 0
@@ -109,7 +125,15 @@ final class VisualCheck implements Surface {
     boxes.clear();
     if (page == Game.Page.INTRO) shots++;
     else pages++;
+    hero = rival = false;
     renderer.draw(this);
+    verify(currentAlpha == 1 && layer == 1, "Unrestored opacity");
+    if (page == Game.Page.INTRO && g.opening.style == Opening.GALE) {
+      double t = g.opening.time;
+      if (t > 4.8 && t < 15.3) verify(hero, "Missing blue ship on departure");
+      if ((t > 12.1 && t < 15.3) || (t > 22.3 && t < 24.8))
+        verify(hero && rival, "Missing duel participant");
+    }
     verify(stack.isEmpty() && view.isIdentity(), "Unbalanced transforms");
     Layout l = g.layout;
     int n = 0;
@@ -160,13 +184,14 @@ final class VisualCheck implements Surface {
           g.opening.style = style;
           g.opening.start(false);
           int frame = 0;
-          while (g.page == Game.Page.INTRO && frame < 900) {
+          while (g.page == Game.Page.INTRO && frame < Opening.LENGTH[style] * Opening.FPS + 1) {
             if (frame % 17 == 0 || frame + 1 == Opening.LENGTH[style] * Opening.FPS)
               page(Game.Page.INTRO);
             frame++;
             g.tick(Battle.STEP);
           }
-          verify(g.page == Game.Page.GALLERY, "Film end");
+          verify(
+              g.page == (style == Opening.GALE ? Game.Page.HOME : Game.Page.GALLERY), "Film end");
         }
         page(Game.Page.SETTINGS);
         for (int i = 0; i < 3; i++) {

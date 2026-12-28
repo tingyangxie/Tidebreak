@@ -14,6 +14,7 @@ final class Cinema {
   final FirstLight first;
   final Logbook chart;
   final Stormfront storm;
+  final Gale gale;
   Surface s;
   double w, h, cx, cy;
   boolean calm;
@@ -25,6 +26,7 @@ final class Cinema {
     first = new FirstLight(this);
     chart = new Logbook(this);
     storm = new Stormfront(this);
+    gale = new Gale(this);
   }
 
   static double ease(double t, double start, double end) {
@@ -58,13 +60,18 @@ final class Cinema {
     double t = style == o.style && !calm ? g.clock : 0;
     if (style == DAWN) first.poster(t);
     else if (style == LOG) chart.poster(t);
-    else storm.poster(t);
+    else if (style == STORM) storm.poster(t);
+    else gale.poster(t);
     s.alpha(1);
     s.pop();
   }
 
-  void draw() {
-    content();
+  void skip() {
+    boolean fade = o.style == GALE && !g.calm && g.focus != Layout.Action.SKIP;
+    double opacity = fade ? 1 - ease(o.time, o.controlsUntil, o.controlsUntil + .61) : 1;
+    if (o.style == GALE && o.returnsHome()) opacity *= 1 - ease(o.time, 32.17, 33.02);
+    if (opacity <= .001) return;
+    s.opacity(opacity);
     Layout.Slot skip = g.layout.get(Layout.Action.SKIP);
     boolean on = r.ui.lit(skip.id);
     double x = skip.x, y = skip.y;
@@ -72,6 +79,7 @@ final class Cinema {
     r.label(g.t(Words.SKIP), x - 12, y - 1, BODY, on ? SUN : ICE);
     r.arrow(x + 33, y, 0, on ? GOLD : DIM);
     r.arrow(x + 42, y, 0, on ? GOLD : DIM);
+    s.opacity(1);
   }
 
   void content() {
@@ -79,12 +87,15 @@ final class Cinema {
     double t = o.time;
     if (o.style == DAWN) first.draw(t);
     else if (o.style == LOG) chart.draw(t);
-    else storm.draw(t);
+    else if (o.style == STORM) storm.draw(t);
+    else gale.draw(t);
     s.alpha(1);
     double bars = min(h * .098, max(22, (h - w / 2.08) / 2));
+    if (o.style == GALE) bars *= 1 - ease(t, 30.3, 33.2);
     r.box(0, 0, w, bars, 0xff020912);
     r.box(0, h - bars, w, bars, 0xff020912);
     double fade = 1 - ease(t, 0, .51) * ease(t, LENGTH[o.style], LENGTH[o.style] - .61);
+    if (o.style == GALE && o.returnsHome()) fade = 1 - ease(t, 0, .68);
     if (fade > 0) r.box(0, 0, w, h, tint(0x020912, fade));
   }
 

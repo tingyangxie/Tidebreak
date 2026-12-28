@@ -1,27 +1,39 @@
 #!/usr/bin/env bash
-# Reproduce the three in-game sequences without the skip button. No profile or audio device needed.
+# Export the feature with a live landing, or the three short films and their reel.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lang=${1:-zh}
+which=${2:-all}
+case "$which" in
+    all|gale|shorts) ;;
+    *) echo 'Usage: bash tests/films.sh [zh|en] [all|gale|shorts]' >&2; exit 2 ;;
+esac
 case "$lang" in
     zh|en) ;;
-    *) echo 'Usage: bash tests/films.sh [zh|en]' >&2; exit 2 ;;
+    *) echo 'Usage: bash tests/films.sh [zh|en] [all|gale|shorts]' >&2; exit 2 ;;
 esac
 out="build/films/$lang"
 mkdir -p "$out"
 sh desktop/build.sh --test
 encode() {
-    local prefix="$out/$2"
+    local prefix="$out/$2" fps=30 mix=anull
+    # Let the sea continue through the handoff. Only the recording needs a tail fade.
+    if [[ $2 == gale ]]; then
+        fps=60
+        mix=afade=t=out:st=37.32:d=0.68
+    fi
     java -Djava.awt.headless=true -cp build/Tidebreak.jar:build/desktop-tests \
-        io.tidebreak.FilmReel "$1" 1920 1080 0 "$prefix" "$lang" | \
-        ffmpeg -v error -y -f rawvideo -pixel_format bgr24 -video_size 1920x1080 -framerate 30 \
-        -i pipe:0 -c:v libx264 -threads 6 -preset fast -crf 15 -pix_fmt yuv420p \
+        io.tidebreak.FilmReel "$1" 1920 1080 0 "$prefix" "$lang" normal "$fps" | \
+        ffmpeg -v error -y -f rawvideo -pixel_format bgr24 -video_size 1920x1080 -framerate "$fps" \
+        -i pipe:0 -c:v libx264 -threads 6 -preset medium -crf 16 -pix_fmt yuv420p \
         -vf scale=in_range=pc:out_range=tv:out_color_matrix=bt709 \
         -colorspace bt709 -color_primaries bt709 -color_trc bt709 "$prefix-silent.mp4"
     ffmpeg -v error -y -i "$prefix-silent.mp4" -f s16le -ar 48000 -ac 2 -i "$prefix.pcm" \
-        -c:v copy -c:a aac -b:a 224k -movflags +faststart "$prefix.mp4"
+        -c:v copy -af "$mix" -c:a aac -b:a 224k -movflags +faststart "$prefix.mp4"
     echo "Saved $prefix.mp4"
 }
+if [[ $which != shorts ]]; then encode 3 gale; fi
+if [[ $which == gale ]]; then exit 0; fi
 encode 0 first
 encode 1 log
 encode 2 storm

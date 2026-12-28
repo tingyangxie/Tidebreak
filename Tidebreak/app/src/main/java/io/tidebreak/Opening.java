@@ -9,29 +9,35 @@ import java.util.Random;
  * A film has its own clock, input script and sea. It cannot award medals or replace a paused game.
  */
 final class Opening {
-  static final int DAWN = 0, LOG = 1, STORM = 2, FPS = 60;
-  static final int[] LENGTH = {12, 12, 13};
-  static final Words[] NAMES = {Words.FIRST_LIGHT, Words.JOURNAL, Words.STORM};
-  static final Words[] STYLES = {Words.FIRST_STYLE, Words.SECOND_STYLE, Words.THIRD_STYLE};
+  static final int DAWN = 0, LOG = 1, STORM = 2, GALE = 3, FPS = 60;
+  static final int[] LENGTH = {12, 12, 13, 36};
+  static final Words[] NAMES = {Words.FIRST_LIGHT, Words.JOURNAL, Words.STORM, Words.GALE};
+  static final Words[] STYLES = {
+    Words.FIRST_STYLE, Words.SECOND_STYLE, Words.THIRD_STYLE, Words.FULL
+  };
   final Game g;
   Game.Page from = Game.Page.HOME;
   boolean everyLaunch, automatic, music;
   int style, frame;
-  double time;
+  double time, controlsUntil;
   Battle voyage;
 
   Opening(Game game) {
     g = game;
     music = g.store.read("filmMusic", 1) == 1;
-    style = max(0, min(LENGTH.length - 1, g.store.read("opening", 0)));
+    style = max(0, min(LENGTH.length - 1, g.store.read("opening", GALE)));
     everyLaunch = g.store.read("showOpening", 0) == 1;
   }
 
   void boot() {
+    // Introduce the feature once, including to V5 captains with no explicit launch policy.
     boolean first = g.store.read("seenOpening", 0) == 0;
-    // An existing reduced-motion profile should not get a delayed surprise on a later launch.
-    if (first && g.calm) g.saveOption("seenOpening", true);
-    if (!g.calm && (everyLaunch || first)) start(true);
+    boolean feature = g.store.read("seenGale", 0) == 0 && g.store.read("opening", -1) == -1;
+    boolean disabled = g.calm || g.store.read("showOpening", -1) == 0;
+    if (disabled) {
+      if (first) g.saveOption("seenOpening", true);
+      if (feature) g.saveOption("seenGale", true);
+    } else if (everyLaunch || first || feature) start(true);
   }
 
   void choose(int index) {
@@ -49,14 +55,43 @@ final class Opening {
     automatic = auto;
     frame = 0;
     time = 0;
+    controlsUntil = 3.42;
     voyage = null;
     g.show(Game.Page.INTRO);
   }
 
+  void revealControls() {
+    controlsUntil = max(controlsUntil, time + 1.8);
+  }
+
+  void foley(int id) {
+    if (g.sound) g.audio.foley(id);
+  }
+
   void exit() {
-    if (automatic) g.saveOption("seenOpening", true);
+    finish(false);
+  }
+
+  boolean returnsHome() {
+    return automatic
+        || (style == GALE
+            && (from == Game.Page.HOME
+                || (from == Game.Page.SETTINGS && g.settingsFrom == Game.Page.HOME)));
+  }
+
+  private void finish(boolean complete) {
+    if (automatic) {
+      g.saveOption("seenOpening", true);
+      if (style == GALE) g.saveOption("seenGale", true);
+    }
     voyage = null;
-    g.show(automatic ? Game.Page.HOME : Game.Page.GALLERY);
+    boolean landing = (complete || automatic && time >= 33.74) && returnsHome() && style == GALE;
+    g.show(automatic || landing ? Game.Page.HOME : Game.Page.GALLERY);
+    if (landing) {
+      // The final shot already contains the live sky, ship and title. Fade in controls alone.
+      g.enteredAt -= 1;
+      if (!g.calm) g.landfall = g.clock;
+    }
   }
 
   void advance(double seconds) {
@@ -65,11 +100,12 @@ final class Opening {
     while (frame < target) {
       frame++;
       if (frame >= FPS * LENGTH[style]) {
-        exit();
+        finish(true);
         return;
       }
       if (style == DAWN) dawn();
       else if (style == STORM) storm();
+      else if (style == GALE) Passage.step(this);
       else log();
     }
   }
@@ -125,14 +161,14 @@ final class Opening {
     switch (frame) {
       case 9:
       case 484:
-        g.audio.foley(0);
+        foley(0);
         break;
       case 83:
         cue(READY, -150, 75);
         break;
       case 101:
       case 260:
-        g.audio.foley(1);
+        foley(1);
         break;
       case 240:
         cue(ABOARD, -12, 106);
@@ -144,7 +180,7 @@ final class Opening {
         cue(READY, 53, 25);
         break;
       case 556:
-        g.audio.foley(2);
+        foley(2);
         break;
       case 609:
         cue(GULL, -110, 170);
@@ -163,21 +199,6 @@ final class Opening {
       case 154:
         cue(BROADSIDE, -45, 85);
         break;
-      case 167:
-        voyage = new Battle(2, g.events, new Random(62));
-        voyage.nextWave = 30;
-        voyage.stormTimer = 3.78;
-        voyage.player.angle = -1.1;
-        voyage.player.speed = 77;
-        voyage.swell.launch(0, 0, .53, 166);
-        voyage.swell.travel = -175;
-        break;
-      case 387:
-        voyage.boost();
-        break;
-      case 481:
-        voyage = null;
-        break;
       case 518:
         cue(BROADSIDE, 118, 8);
         break;
@@ -191,19 +212,53 @@ final class Opening {
         cue(STRAIN, -40, 85);
         break;
     }
+    duel(frame - 167, 314);
+  }
+
+  // Use the same combat rules for both scripts, while reserving a wider pass for the long cut.
+  void duel(int step, int duration) {
+    if (step < 0 || step > duration) return;
+    if (step == 0) {
+      voyage = new Battle(2, g.events, new Random(62));
+      voyage.nextWave = 30;
+      voyage.stormTimer = 3.78;
+      voyage.player.angle = -1.1;
+      voyage.player.speed = 77;
+      voyage.swell.launch(0, 0, .53, 166);
+      voyage.swell.travel = -175;
+      if (style == GALE) {
+        // Keep red to starboard in screen space. The other ships stay beyond the camera.
+        voyage.enemies.clear();
+        voyage.kits.clear();
+        voyage.spawn(428, 36, 1, 162, 2.2);
+        voyage.spawn(-930, 54, 1, 90, 3.7);
+        voyage.spawn(-680, 610, 2, 242, 4.6);
+        voyage.stormTimer = 3.08;
+        voyage.player.angle = -.8;
+        voyage.swell.travel = -158;
+      }
+    } else if (step == duration) {
+      voyage = null;
+      return;
+    }
+    if (step == 220 && style == STORM) voyage.boost();
     if (voyage != null) {
       Battle b = voyage;
       Body target = b.enemies.get(0);
-      double a = -.78 + 1.52 * sin((frame - 179) * .016);
-      if (frame > 242 && frame < 378) {
+      double a =
+          style == GALE
+              ? -.43 + 1.92 * sin((step - 12) * .021)
+              : -.78 + 1.52 * sin((step - 12) * .016);
+      double throttle = style == GALE ? .68 : .81;
+      if (step > 75 && step < 211) {
         double lead = b.player.range(target) / MUZZLE_SPEED;
         b.aim(
             atan2(
                 target.y - b.player.y + sin(target.angle) * target.speed * lead,
                 target.x - b.player.x + cos(target.angle) * target.speed * lead));
       }
-      if (frame == 378) b.release();
-      b.step(cos(a) * .81, sin(a) * .81);
+      if (step == 211) b.release();
+      b.step(cos(a) * throttle, sin(a) * throttle);
     }
   }
 }

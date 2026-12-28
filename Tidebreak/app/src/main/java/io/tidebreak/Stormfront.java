@@ -33,10 +33,24 @@ final class Stormfront {
   }
 
   void vessel(double x, double y, double size, double t, boolean enemy, double level) {
+    vessel(x, y, size, t, enemy, level, 1, 0);
+  }
+
+  void vessel(
+      double x,
+      double y,
+      double size,
+      double t,
+      boolean enemy,
+      double level,
+      double night,
+      double damage) {
     int k = (int) (t * 10) % 8;
     double p = t * 2.84 + (enemy ? 1.31 : 0);
     double angle = (enemy ? -1 : 1) * .066 * cos(p - .17) * level;
     y += size * 9 * sin(p) * level;
+    angle -= .27 * ease(damage, 0, 2.7);
+    y += size * 84 * ease(damage, .32, 3.3);
     for (int j = 0; j < 8; j++) {
       double u = x + sin(t * 4 + j) * 7 * size;
       r.box(u - 74 * size, y + 6 * j * size, 148 * size, 4.3 * size, tint(0x03091a, .68 - j * .08));
@@ -47,26 +61,72 @@ final class Stormfront {
           size * 2,
           tint(0xff8239, .63 - j * .076));
     }
+    if (!enemy && night < 1) {
+      c.s.push(x, y, angle * .58);
+      c.s.mirror();
+      for (int j = 0; j < 12; j++) {
+        double dx = sin(t * 2.5 + j * .79) * (3 + j * .74);
+        c.s.alpha((1 - night) * (.42 - .031 * j));
+        c.s.image(
+            CLIPPER,
+            k % 4 * 248 + 27,
+            k / 4 * 192 + 171 - j * 6,
+            194,
+            5,
+            (dx - 98) * size,
+            (5 * j + 2) * size,
+            194 * size,
+            (3 + .41 * cos(t * 2 + j)) * size);
+      }
+      c.s.alpha(1);
+      c.s.pop();
+    }
     c.s.push(x, y, angle);
-    c.s.image(
-        GUNSHIPS,
-        k % 4 * 248,
-        k / 4 * 192 + (enemy ? 384 : 0),
-        248,
-        192,
-        -124 * size,
-        -177 * size,
-        248 * size,
-        192 * size);
+    if (damage > 0) {
+      c.s.image(GALE_ART, 704, 0, 248, 192, -124 * size, -177 * size, 248 * size, 192 * size);
+      double fall = ease(damage, .04, 1.42);
+      c.s.push((16 + 12 * fall) * size, (-109 + 78 * fall * fall) * size, 1.75 * fall);
+      c.s.image(GALE_ART, 704, 192, 248, 69, -140 * size, -68 * size, 248 * size, 69 * size);
+      c.s.pop();
+    } else {
+      if (night < 1) {
+        c.s.push(0, 0, 0);
+        c.s.mirror();
+        c.s.image(
+            CLIPPER,
+            k % 4 * 248,
+            k / 4 * 192,
+            248,
+            192,
+            -124 * size,
+            -177 * size,
+            248 * size,
+            192 * size);
+        c.s.pop();
+        c.s.alpha(night);
+      }
+      if (night > 0)
+        c.s.image(
+            GUNSHIPS,
+            k % 4 * 248,
+            k / 4 * 192 + (enemy ? 384 : 0),
+            248,
+            192,
+            -124 * size,
+            -177 * size,
+            248 * size,
+            192 * size);
+      c.s.alpha(1);
+    }
     for (int i = 0; i < 3; i++) {
       double dx = (enemy ? 1 : -1) * (71 + 16 * i) * size;
-      c.glow(dx, (-73 - i * 3) * size, size * 14, .55 + .2 * sin(3 * t + i));
+      c.glow(dx, (-73 - i * 3) * size, size * 14, (.55 + .2 * sin(3 * t + i)) * night);
     }
     c.s.pop();
     for (int j = 0; j < 87; j++) {
       double q = (j * .831 + t * .29) % 1;
       double u = (enemy ? 1 : -1) * (q * 266 - 89);
-      double energy = .32 + .6 * pow(cos(q * 5.38), 4);
+      double energy = (.32 + .6 * pow(cos(q * 5.38), 4)) * (1 - ease(damage, 0, 1.3));
       double up = (3 + j % 13) * abs(sin(7 * t + j)) * (1 - q) * energy;
       double v = 3 + j % 7 - sin(q * 19) * 2 - 2 * up + angle * u;
       r.box(
@@ -137,6 +197,8 @@ final class Stormfront {
 
   void burst(double x, double y, double age, double size, boolean explosion) {
     if (age < 0 || age > 1.45) return;
+    boolean feature = c.g.page == Game.Page.INTRO && c.o.style == Opening.GALE;
+    if (feature) c.s.opacity(ease(age, -.014, .059));
     double energy = max(0, 1 - age * .88);
     double pulse = exp(-age * 6);
     int n = explosion ? 114 : 54;
@@ -168,12 +230,28 @@ final class Stormfront {
           size * (j % 9 == 0 ? 5 : 1.84),
           tint(color, live));
     }
-    if (age < .65) {
+    if (explosion && feature) {
+      int i = (int) (age * 30);
+      if (i < 24) {
+        double z = size * 2.18;
+        c.s.image(
+            GALE_ART,
+            1024 + i % 3 * 84,
+            i / 3 * 84,
+            84,
+            84,
+            x - 42 * z,
+            y - 48 * z,
+            84 * z,
+            84 * z);
+      }
+    } else if (age < .65) {
       double radius = size * (22 + 48 * age) * (1 - age / .65);
       r.dot(x, y, radius, tint(0xff8942, .87 * energy));
       r.dot(x + 3, y - 3, radius * .58, tint(0xffed9e, energy));
     }
     c.star(x, y, pulse * 1.44, 0xffecd2);
+    if (feature) c.s.opacity(1);
   }
 
   void poster(double t) {

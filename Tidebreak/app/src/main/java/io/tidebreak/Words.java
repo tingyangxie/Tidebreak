@@ -14,6 +14,8 @@ enum Words {
   FIRST_LIGHT("晨潮启航", "First Light"),
   JOURNAL("航海日志", "The Sea Log"),
   STORM("雷霆交锋", "Stormfront"),
+  GALE("风暴归航", "Through the Gale"),
+  FULL("正片", "Feature"),
   FIRST_STYLE("像素海港", "Pixel harbor"),
   SECOND_STYLE("铜版海图", "Etched chart"),
   THIRD_STYLE("暴雨海战", "Tempest at sea"),

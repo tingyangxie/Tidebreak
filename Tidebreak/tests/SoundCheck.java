@@ -51,13 +51,57 @@ final class SoundCheck {
     return render(mix, 180);
   }
 
+  static void passage() throws Exception {
+    Soundscape mixer = load(168);
+    Game g = new Game(new Regression.Memory(), mixer);
+    g.opening.boot();
+    check(g.opening.style == Opening.GALE, "New captain's feature");
+    int seconds = Opening.LENGTH[Opening.GALE];
+    short[] pcm = new short[Soundscape.BLOCK * 2];
+    Readout total = new Readout(),
+        end = new Readout(),
+        home = new Readout(),
+        window = new Readout();
+    for (int b = 0; b < (seconds + 1) * 100; b++) {
+      g.tick(.01);
+      mixer.render(pcm);
+      window.add(pcm);
+      total.add(pcm);
+      if (b >= seconds * 100) home.add(pcm);
+      else if (b >= (seconds - 1) * 100) end.add(pcm);
+      if (b % 10 == 9) {
+        if (b > 29) check(window.rms() > 40, "Unplanned silence during passage at " + b);
+        window = new Readout();
+      }
+    }
+    check(g.page == Game.Page.HOME, "Feature returned to port");
+    check(total.peak < 31800 && total.difference / total.frames > 90, "Headroom and stereo image");
+    check(
+        end.rms() > 60 && home.rms() > 60 && abs(20 * log10(home.rms() / end.rms())) < 6,
+        "Unbroken surf through landfall");
+    System.out.printf(
+        Locale.ROOT,
+        "Feature peak %.1f dBFS, surf at handoff %.0f / %.0f RMS.%n",
+        20 * log10(total.peak / 32768.),
+        end.rms(),
+        home.rms());
+    g.sound = false;
+    g.opening.start(false);
+    render(mixer, 9);
+    for (int i = 0; i < seconds * 10; i++) {
+      g.tick(.1);
+      check(render(mixer, 10).peak == 0, "No muted cue leaks");
+    }
+    mixer.close();
+  }
+
   static void score() throws Exception {
     Soundscape m = load(15);
     Game g = new Game(new Regression.Memory(), m);
     g.fxVolume = g.seaVolume = 0;
     m.scene(g);
     render(m, 100);
-    for (int index = 0; index < 3; index++) {
+    for (int index = 0; index < Opening.LENGTH.length; index++) {
       for (boolean music : new boolean[] {true, false}) {
         g.opening.music = music;
         g.opening.style = index;
@@ -87,6 +131,7 @@ final class SoundCheck {
 
   public static void main(String[] args) throws Exception {
     score();
+    passage();
     Readout west = shot(-265, 0), east = shot(265, 0), near = shot(0, 0), far = shot(0, 600);
     check(west.left > 3 * west.right && east.right > 3 * east.left, "audible bearing");
     check(west.left == east.right && west.right == east.left, "mirror symmetry");

@@ -20,6 +20,15 @@ final class Renderer {
   final Cinema cinema;
   Surface s;
   double w, h, cx, cy, t, ox, oy;
+  double safeX, safeY, extraWidth, extraHeight;
+
+  void insets(double left, double top, double right, double bottom) {
+    safeX = left;
+    safeY = top;
+    extraWidth = left + right;
+    extraHeight = top + bottom;
+  }
+
   final Navigation navigation = new Navigation(this);
 
   Renderer(Game game) {
@@ -40,14 +49,30 @@ final class Renderer {
   }
 
   void draw(Surface surface) {
+    draw(surface, false);
+  }
+
+  void draw(Surface surface, boolean hideSkip) {
     prepare(surface);
     game.layout.arrange();
+    // Continue the sky under the cutout. Text, touch and focus remain in safe coordinates.
+    if (game.page == Game.Page.INTRO || game.page == Game.Page.HOME) {
+      s.push(-safeX, -safeY, 0);
+      w += extraWidth;
+      h += extraHeight;
+      cx = w * .5;
+      cy = h * .5;
+      if (game.page == Game.Page.INTRO) cinema.content();
+      else Port.home(this);
+      s.pop();
+      prepare(surface);
+    }
     switch (game.page) {
       case GALLERY:
         menus.gallery();
         break;
       case INTRO:
-        cinema.draw();
+        if (!hideSkip) cinema.skip();
         return;
       case HOME:
         menus.home();
@@ -73,7 +98,8 @@ final class Renderer {
         menus.results();
     }
     double f = 1 - (game.clock - game.enteredAt) / .21;
-    if (f > 0) box(0, 0, w, h, ((int) (f * f * 145) << 24) | 0x021a32);
+    if (f > 0)
+      box(-safeX, -safeY, w + extraWidth, h + extraHeight, ((int) (f * f * 145) << 24) | 0x021a32);
   }
 
   void box(double x, double y, double a, double b, int c) {
@@ -524,6 +550,7 @@ final class Renderer {
       if (b.lightning > 0) {
         if (!game.calm) {
           double f = b.lightning / .29;
+          if (film && game.opening.style == Opening.GALE) f *= Cinema.ease(f, 1, .74);
           box(0, 0, w, h, ((int) (32 * f * f) << 24) | 0x96ecff);
         }
         for (int j = 0; j < 22; j++) {

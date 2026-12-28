@@ -36,8 +36,14 @@ final class Soundscape implements Battle.Audio {
     .13, .11, .22, .5, .3, .5, .5, .065, .5, .36, .45, .32, 1, .36, 2.7, 15, .32, .35
   };
   private final short[][][] tracks = new short[COUNTS.length][][];
-  private final short[][] desk = new short[3][];
-  private final Voice paper = new Voice();
+  private final short[][] props = new short[Passage.PLUME + 1][];
+  private final Voice[] propVoices = new Voice[props.length];
+  private static final float[] PROP_GAIN = {
+    1.55f, 1.55f, .91f, .55f, .42f, .79f, .68f, .68f, .83f, .69f
+  };
+  private static final float[] PROP_PAN = {
+    .08f, -.164f, .08f, -.66f, -.14f, .67f, .51f, -.46f, .37f, -.16f
+  };
   private final short[][] scores = new short[Opening.LENGTH.length][];
   private int scoreIndex = -1, scoreSample, scoreClock;
   private float scoreLevel;
@@ -81,9 +87,14 @@ final class Soundscape implements Battle.Audio {
           throw new IOException("Mismatched score length");
       }
     }
-    for (int i = 0; i < desk.length; i++) {
-      try (InputStream in = source.open("desk" + i + ".wav")) {
-        desk[i] = decode(in, 1);
+    for (int i = 0; i < props.length; i++) {
+      propVoices[i] = new Voice();
+      String stem =
+          i < Passage.WINGS
+              ? "desk" + i
+              : i < Passage.GUNS ? "passage" + (i - Passage.WINGS) : "guns" + (i - Passage.GUNS);
+      try (InputStream in = source.open(stem + ".wav")) {
+        props[i] = decode(in, 1);
       }
     }
     for (int i = 0; i < voices.length; i++) voices[i] = new Voice();
@@ -111,7 +122,7 @@ final class Soundscape implements Battle.Audio {
       throw new IOException("Invalid PCM header");
     int n = 0;
     for (int i = 43; i >= 40; i--) n = n * 256 + (header[i] & 255);
-    if (n < 8 || n > 2_000_000) throw new IOException("Invalid sample size");
+    if (n < 8 || n > channels * 2_000_000) throw new IOException("Invalid sample size");
     byte[] raw = new byte[n];
     d.readFully(raw);
     short[] samples = new short[n / 2];
@@ -123,7 +134,7 @@ final class Soundscape implements Battle.Audio {
   private static final class Voice {
     short[] samples;
     double position;
-    float increment, l, r, filter, last;
+    float increment, l, r, filter, last, panStep;
     boolean loop;
 
     void set(short[] wave, float gain, float pan, float clarity, float speed) {
@@ -132,6 +143,7 @@ final class Soundscape implements Battle.Audio {
       last = 0;
       increment = .5f * speed;
       filter = clarity;
+      panStep = 0;
       l = gain * (float) sqrt(1 - max(0, pan));
       r = gain * (float) sqrt(1 + min(0, pan));
     }
@@ -146,8 +158,16 @@ final class Soundscape implements Battle.Audio {
         int j = (int) position;
         float value = samples[j] + (float) (position - j) * (samples[j + 1] - samples[j]);
         last += (value - last) * filter;
-        left[frame] += last * l * gain;
-        right[frame] += last * r * gain;
+        if (panStep != 0) {
+          // Sweep flying sounds across the listener, with the strongest transient in the centre.
+          float pan =
+              (float) Battle.clamp((position * abs(panStep) - .74) * signum(panStep), -.74, .74);
+          left[frame] += last * l * gain * (1 - max(0, pan));
+          right[frame] += last * r * gain * (1 + min(0, pan));
+        } else {
+          left[frame] += last * l * gain;
+          right[frame] += last * r * gain;
+        }
         position += increment;
         if (position >= samples.length - 1) {
           if (!loop) {
@@ -161,8 +181,20 @@ final class Soundscape implements Battle.Audio {
   }
 
   public synchronized void foley(int index) {
-    if (page == Game.Page.INTRO && enabled && active)
-      paper.set(desk[index], index == 2 ? .91f : 1.55f, index == 1 ? -.164f : .08f, 1f, 1f);
+    if (page != Game.Page.INTRO || !enabled || !active) return;
+    // Independent tails for muzzle report, projectile, splintering timbers and rolling echo.
+    Voice prop = propVoices[index < Passage.WINGS ? 0 : index];
+    boolean shot = index == Passage.SHOT;
+    boolean bird = index == Passage.WINGS;
+    boolean outbound = shot && scoreClock > 20 * RATE;
+    prop.set(
+        props[index],
+        index == Passage.CANVAS && scoreClock > 18 * RATE ? .83f : PROP_GAIN[index],
+        shot || bird ? 0 : PROP_PAN[index],
+        1,
+        outbound ? 1.12f : 1);
+    if (shot) prop.panStep = (outbound ? 1 : -1) * .74f / (24000f * .215f);
+    if (bird) prop.panStep = .74f / (24000f * .38f);
   }
 
   public void play(int id) {
@@ -209,7 +241,7 @@ final class Soundscape implements Battle.Audio {
     boolean film = g.page == Game.Page.INTRO;
     if (enabled != g.sound
         || g.page != page && (g.page == Game.Page.PAUSED || film || page == Game.Page.INTRO)) {
-      paper.samples = null;
+      for (Voice prop : propVoices) prop.samples = null;
       for (Voice v : voices) v.samples = null;
       Arrays.fill(next, 0);
     }
@@ -224,7 +256,11 @@ final class Soundscape implements Battle.Audio {
     effectsGain = g.fxVolume / 5f;
     if (film)
       effectsGain *=
-          g.opening.style == Opening.STORM ? .77f : g.opening.style == Opening.LOG ? .36f : .59f;
+          g.opening.style == Opening.STORM
+              ? .77f
+              : g.opening.style == Opening.LOG
+                  ? .36f
+                  : g.opening.style == Opening.GALE ? .72f : .59f;
     wavesGain = g.seaVolume / 5f;
     page = g.page;
     Battle b = g.battle;
@@ -232,7 +268,15 @@ final class Soundscape implements Battle.Audio {
     double speed = inGame ? min(1, b.player.travelSpeed() / 105) : 0;
     double rain = inGame ? b.rainfall() : 0;
     double f = inGame ? 1 : g.page == Game.Page.HOME ? .53 : g.page == Game.Page.PAUSED ? 0 : .23;
-    if (film) {
+    double wind = rain;
+    if (film && g.opening.style == Opening.GALE) {
+      double t = g.opening.time;
+      wind = Passage.wind(t);
+      rain = Passage.rain(t);
+      speed = Passage.sail(t) * (.29 + .31 * wind);
+      f = .53 + .13 * Passage.sail(t) + .14 * wind;
+      rain *= .72;
+    } else if (film) {
       Opening sequence = g.opening;
       int style = sequence.style;
       f = style == Opening.LOG ? .28 : style == Opening.DAWN ? .75 : 1;
@@ -241,6 +285,7 @@ final class Soundscape implements Battle.Audio {
       double fade = Battle.clamp((Opening.LENGTH[style] - sequence.time) * 1.4, 0, 1);
       speed *= fade;
       rain *= fade;
+      wind = rain;
       f *= fade;
     }
     levels[0] = levels[1] = (float) (f * (night ? .104 : .133));
@@ -253,7 +298,7 @@ final class Soundscape implements Battle.Audio {
       levels[1] += surf * (1 + .64 * side);
     }
     levels[2] = levels[3] = (float) (speed * (night ? .079 : .103));
-    levels[4] = levels[5] = (float) (f * (night ? .019 : .035 + .032 * rain));
+    levels[4] = levels[5] = (float) (f * (night ? .019 : .035 + .032 * wind));
     levels[6] = levels[7] = (float) (rain * .13);
     if (!inGame || !enabled) return;
     if (oldTime > b.time) {
@@ -281,8 +326,17 @@ final class Soundscape implements Battle.Audio {
   // The stereo source runs at half the mix rate. Correct long frame stalls with a short
   // crossfade rather than pitching the music up and down with every rendered frame.
   private void music() {
-    if (scoreIndex < 0) return;
+    if (scoreIndex < 0 || scorePlaying && scoreClock == 0) return;
     float target = scorePlaying ? (scoreIndex == Opening.STORM ? .61f : .70f) : 0;
+    if (scorePlaying && scoreIndex == Opening.GALE) {
+      double t = scoreClock / (double) RATE;
+      target =
+          (float)
+              (1.31
+                  - .54 * Cinema.ease(t, 9.1, 11.7)
+                  - .16 * Cinema.ease(t, 17.1, 21.4)
+                  + .45 * Cinema.ease(t, 25.58, 27.6));
+    }
     if (target == 0 && scoreLevel < .0001f) {
       scoreIndex = -1;
       return;
@@ -325,7 +379,7 @@ final class Soundscape implements Battle.Audio {
       beds[i].add(left, right, smooth[i] * duck * waves);
     }
     for (Voice v : voices) v.add(left, right, effects);
-    paper.add(left, right, effects);
+    for (Voice prop : propVoices) prop.add(left, right, effects);
     music();
     for (int i = 0; i < BLOCK; i++) {
       master += ((audible ? 1 : 0) - master) * .006f;
@@ -365,7 +419,7 @@ final class Soundscape implements Battle.Audio {
   synchronized void foreground(boolean value) {
     active = value;
     if (!value) {
-      paper.samples = null;
+      for (Voice prop : propVoices) prop.samples = null;
       for (Voice v : voices) v.samples = null;
       master = 0;
       Arrays.fill(smooth, 0);

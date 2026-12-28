@@ -28,7 +28,9 @@ interface Surface {
     "engravings",
     "tempest",
     "broadside",
-    "steel"
+    "steel",
+    "squall",
+    "gale"
   };
   int[] MAPS = {1, 2, 3, 11};
   int RELICS = 12,
@@ -44,13 +46,20 @@ interface Surface {
       ENGRAVINGS = 22,
       TEMPEST = 23,
       GUNSHIPS = 24,
-      STEEL = 25;
+      STEEL = 25,
+      SQUALL = 26,
+      GALE_ART = 27;
 
   void push(double x, double y, double radians);
 
   void pop();
 
   void scale(double factor);
+
+  void mirror();
+
+  // Multiply opacity for pictures, lettering and solid shapes. Restore to 1 after use.
+  void opacity(double amount);
 
   void clip(double x, double y, double width, double height);
 

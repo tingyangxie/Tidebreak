@@ -245,10 +245,12 @@ public final class MainActivity extends Activity {
       last = now;
       canvas = c;
       c.save();
+      renderer.insets(safe.left / scale, safe.top / scale, safe.right / scale, safe.bottom / scale);
       if (width != getWidth() || height != getHeight()) {
         c.drawColor(Ui.INK_BLUE);
         c.translate(safe.left, safe.top);
-        c.clipRect(0, 0, width, height);
+        if (game.page != Game.Page.INTRO && game.page != Game.Page.HOME)
+          c.clipRect(0, 0, width, height);
       }
       c.scale(scale, scale);
       renderer.draw(this);
@@ -298,6 +300,19 @@ public final class MainActivity extends Activity {
     }
 
     int alpha = 255;
+    private float layer = 1;
+
+    public void mirror() {
+      canvas.scale(-1, 1);
+    }
+
+    public void opacity(double amount) {
+      layer = (float) amount;
+    }
+
+    private int fade(int color) {
+      return layer == 1 ? color : color & 0xffffff | (int) ((color >>> 24) * layer) << 24;
+    }
 
     public void alpha(double f) {
       alpha = (int) (255 * f);
@@ -323,24 +338,24 @@ public final class MainActivity extends Activity {
 
     public void sector(double x, double y, double r, double a, double half, int color) {
       dest.set((float) (x - r), (float) (y - r), (float) (x + r), (float) (y + r));
-      paint.setColor(color);
+      paint.setColor(fade(color));
       canvas.drawArc(
           dest, (float) Math.toDegrees(a - half), (float) Math.toDegrees(2 * half), true, paint);
     }
 
     public void box(double x, double y, double w, double h, int color) {
-      pixels.setColor(color);
+      pixels.setColor(fade(color));
       canvas.drawRect((float) x, (float) y, (float) (x + w), (float) (y + h), pixels);
     }
 
     public void line(double x, double y, double x2, double y2, double d, int color) {
-      paint.setColor(color);
+      paint.setColor(fade(color));
       paint.setStrokeWidth((float) d);
       canvas.drawLine((float) x, (float) y, (float) x2, (float) y2, paint);
     }
 
     public void circle(double x, double y, double r, double d, int color) {
-      paint.setColor(color);
+      paint.setColor(fade(color));
       paint.setStyle(d > 0 ? Paint.Style.STROKE : Paint.Style.FILL);
       paint.setStrokeWidth((float) d);
       canvas.drawCircle((float) x, (float) y, (float) r, paint);
@@ -354,7 +369,7 @@ public final class MainActivity extends Activity {
     }
 
     public void text(String str, double x, double y, double z, int color, boolean bold) {
-      paint.setColor(color);
+      paint.setColor(fade(color));
       paint.setTypeface(bold ? strong : regular);
       paint.setTextSize((float) z);
       paint.setTextAlign(Paint.Align.CENTER);
@@ -366,13 +381,13 @@ public final class MainActivity extends Activity {
       source.set(sx, sy, sx + sw, sy + sh);
       dest.set((float) x, (float) y, (float) (x + w), (float) (y + h));
       pixels.setColor(Color.WHITE);
-      pixels.setAlpha(alpha);
+      pixels.setAlpha((int) (alpha * layer));
       pixels.setFilterBitmap(false);
       canvas.drawBitmap(art[i], source, dest, pixels);
     }
 
     public void shade(double x, double y, double w, double h, int from, int to, boolean vertical) {
-      paint.setColor(Color.WHITE);
+      paint.setColor(fade(Color.WHITE));
       paint.setShader(
           new LinearGradient(
               (float) x,

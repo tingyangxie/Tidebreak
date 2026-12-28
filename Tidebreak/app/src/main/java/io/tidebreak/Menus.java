@@ -39,12 +39,8 @@ final class Menus {
     r.label(g.medals() + " / 9", x + 14, y - 1, ACTION, CREAM);
   }
 
-  void home() {
-    double w = r.w, h = r.h, x = l.homeX, cy = r.cy;
-    Port.home(r);
-    award(80, 48);
-    u.button(LANGUAGE, g.english ? t(Words.SWITCH) : "EN", GLOBE, false);
-    u.button(SETTINGS, Words.SETTINGS, GEAR, false);
+  void homeTitle() {
+    double x = l.homeX, cy = l.cy, w = g.w;
     if (!g.english) {
       r.label(t(Words.TITLE), x, cy - 156, TITLE, CREAM);
       u.ornament(x - 113, cy - 156, 66);
@@ -55,6 +51,16 @@ final class Menus {
       u.ornament(x + 80, cy - 158, 80);
     }
     r.logo(x, cy - 87, min(w * .45, 452));
+  }
+
+  void home() {
+    double x = l.homeX;
+    homeTitle();
+    double reveal = g.landfall < 0 ? 1 : Cinema.ease(g.clock - g.landfall, 0, .54);
+    if (reveal < 1) r.s.opacity(reveal);
+    award(80, 48);
+    u.button(LANGUAGE, g.english ? t(Words.SWITCH) : "EN", GLOBE, false);
+    u.button(SETTINGS, Words.SETTINGS, GEAR, false);
     u.button(SAIL, g.chartReady() ? Words.SELECT : Words.SAIL, ANCHOR, true);
     u.button(NIGHT, Words.MOON, LANTERN, false);
     u.button(GUIDE, Words.GUIDE, BOOK, false);
@@ -66,6 +72,7 @@ final class Menus {
       u.glyph(FILM, x - len * .5 - 8, films.y, 24);
       r.label(str, x + 18, films.y - 1, BODY, u.lit(FILMS) ? GOLD : DIM);
     }
+    if (reveal < 1) r.s.opacity(1);
   }
 
   void gallery() {
@@ -75,7 +82,7 @@ final class Menus {
     u.button(BACK, Words.BACK, ARROW, false);
     u.button(LANGUAGE, g.english ? t(Words.SWITCH) : "EN", GLOBE, false);
     r.label(t(Words.INTRO), x, 46, TITLE, CREAM);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < Layout.FILM_OPTIONS.length; i++) {
       Action id = Layout.FILM_OPTIONS[i];
       Slot c = l.get(id);
       double py = c.y + (u.down(id) ? 4 : 0);
@@ -84,8 +91,13 @@ final class Menus {
       u.frame(c.x, py, c.w, c.h, selected ? MID : CARD, rim);
       double left = c.left() + 8, top = py - c.h / 2 + 8;
       r.cinema.poster(i, left, top, c.w - 16, 152);
-      u.slab(left + 30, top + 24, 44, 30, 4, INK_BLUE);
-      r.label(no(i), left + 30, top + 23, META, CREAM);
+      if (i == Opening.GALE) {
+        u.slab(left + 30, top + 24, 44, 30, 4, SUN);
+        u.glyph(FILM, left + 30, top + 24, 22, 1);
+      } else {
+        u.slab(left + 30, top + 24, 44, 30, 4, INK_BLUE);
+        r.label(no(i), left + 30, top + 23, META, CREAM);
+      }
       if (selected) {
         double check = c.x + c.w / 2 - 32;
         r.dot(check, top + 24, 18, INK);

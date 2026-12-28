@@ -7,11 +7,10 @@ import java.io.*;
 import javax.imageio.ImageIO;
 
 /**
- * Export only. Renders the same timeline and assets as the game with no buttons, sound card or
- * save.
+ * Export only. Renders the same timeline and assets as the game without a skip button, sound card
+ * or save.
  */
 public final class FilmReel {
-  static final int FPS = 30;
   static final Game.Store EMPTY =
       new Game.Store() {
         public int read(String key, int fallback) {
@@ -28,6 +27,11 @@ public final class FilmReel {
     int w = Integer.parseInt(args[1]), h = Integer.parseInt(args[2]);
     int stride = Integer.parseInt(args[3]);
     boolean stills = stride != 0;
+    int fps = args.length > 7 ? Integer.parseInt(args[7]) : 30;
+    if (fps != 30 && fps != 60) throw new IllegalArgumentException("Use 30 or 60 fps");
+    int steps = Opening.FPS / fps;
+    boolean feature = index == Opening.GALE;
+    int duration = Opening.LENGTH[index] + (feature ? 2 : 0);
     if (!java.awt.GraphicsEnvironment.isHeadless())
       throw new IllegalArgumentException("Use headless mode");
     Desktop d = new Desktop(EMPTY, 35894 + index);
@@ -47,19 +51,18 @@ public final class FilmReel {
         stills
             ? OutputStream.nullOutputStream()
             : new BufferedOutputStream(new FileOutputStream(args[4] + ".pcm"))) {
-      for (int k = 0; k < Opening.LENGTH[index] * FPS; k++) {
+      for (int k = 0; k < duration * fps; k++) {
         if (!stills || k % stride == stride / 2) {
           d.bind(canvas);
-          d.renderer.prepare(d);
-          d.renderer.cinema.content();
+          d.renderer.draw(d, true);
           d.g.dispose();
           if (stills)
-            ImageIO.write(image, "png", new File(args[4] + String.format("%03d", k) + ".png"));
+            ImageIO.write(image, "png", new File(args[4] + String.format("%04d", k) + ".png"));
           else System.out.write(bgr);
         }
-        for (int frame = 0; frame < Opening.FPS / FPS; frame++) {
+        for (int frame = 0; frame < steps; frame++) {
           g.tick(Battle.STEP);
-          int target = (k * 2 + frame + 1) * Soundscape.RATE / (Soundscape.BLOCK * Opening.FPS);
+          int target = (k * steps + frame + 1) * Soundscape.RATE / (Soundscape.BLOCK * Opening.FPS);
           while (blocks < target) {
             d.mixer.render(pcm);
             for (int i = 0; i < pcm.length; i++) {
@@ -74,6 +77,7 @@ public final class FilmReel {
     }
     canvas.dispose();
     System.out.flush();
-    if (g.page != Game.Page.GALLERY) throw new AssertionError("Did not end on time");
+    if (g.page != (feature ? Game.Page.HOME : Game.Page.GALLERY))
+      throw new AssertionError("Did not end on time");
   }
 }

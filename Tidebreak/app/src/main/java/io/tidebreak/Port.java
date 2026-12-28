@@ -12,6 +12,11 @@ final class Port {
     sky(r, x, y, s, time);
     double shipScale = min(1.94, min(w / 608, h / 334.));
     clipper(r, w * .715, h * .869, shipScale, time, 1);
+    shade(r);
+  }
+
+  static void shade(Renderer r) {
+    double w = r.w, h = r.h;
     r.s.shade(0, 0, w * .686, h, 0xff041528, 0x00041729, false);
     r.s.shade(0, 0, w * .55, h, 0xef061a2d, 0x00061a2d, false);
     r.s.shade(0, h * .80, w, h * .2, 0x00061a2d, 0x94051629, true);

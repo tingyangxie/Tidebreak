@@ -120,10 +120,13 @@ public final class Desktop extends JPanel implements Surface {
     addFocusListener(
         new FocusAdapter() {
           public void focusGained(FocusEvent e) {
+            suspended = false;
+            last = 0;
             mixer.foreground(true);
           }
 
           public void focusLost(FocusEvent e) {
+            suspended = true;
             mixer.foreground(false);
             java.util.Arrays.fill(pressed, false);
             game.pause();
@@ -225,10 +228,12 @@ public final class Desktop extends JPanel implements Surface {
         RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
   }
 
+  private boolean suspended;
+
   protected void paintComponent(Graphics graphics) {
     super.paintComponent(graphics);
     long now = System.nanoTime();
-    if (last != 0) game.tick((now - last) / 1e9);
+    if (last != 0 && !suspended) game.tick((now - last) / 1e9);
     last = now;
     bind(graphics);
     if (windowName != game.t(Words.WINDOW)) {
@@ -244,7 +249,7 @@ public final class Desktop extends JPanel implements Surface {
     g.dispose();
   }
 
-  private record Clip(int depth, Shape shape) {}
+  private record Clip(int depth, AffineTransform pose, Shape shape) {}
 
   private final java.util.ArrayDeque<Clip> clips = new java.util.ArrayDeque<>();
   final java.util.ArrayDeque<AffineTransform> stack = new java.util.ArrayDeque<>();
@@ -260,6 +265,17 @@ public final class Desktop extends JPanel implements Surface {
     g.rotate(a);
   }
 
+  private float layer = 1;
+
+  public void mirror() {
+    g.scale(-1, 1);
+  }
+
+  public void opacity(double amount) {
+    layer = (float) amount;
+    g.setComposite(AlphaComposite.SrcOver.derive(layer));
+  }
+
   public void scale(double factor) {
     g.scale(factor, factor);
   }
@@ -267,13 +283,18 @@ public final class Desktop extends JPanel implements Surface {
   public void clip(double x, double y, double width, double height) {
     // Most transforms only place a sprite. Copy the clip only if this layer actually mutates it.
     if (clips.isEmpty() || clips.peek().depth() != stack.size())
-      clips.push(new Clip(stack.size(), g.getClip()));
+      clips.push(new Clip(stack.size(), g.getTransform(), g.getClip()));
     g.clip(new Rectangle2D.Double(x, y, width, height));
   }
 
   public void pop() {
+    // getClip() returns user coordinates in the pose where the clip was requested.
+    if (!clips.isEmpty() && clips.peek().depth() == stack.size()) {
+      Clip old = clips.pop();
+      g.setTransform(old.pose());
+      g.setClip(old.shape());
+    }
     g.setTransform(stack.pop());
-    if (!clips.isEmpty() && clips.peek().depth() > stack.size()) g.setClip(clips.pop().shape());
   }
 
   // Keep adjoining step edges on the same physical pixel at fractional window scales.
@@ -326,9 +347,9 @@ public final class Desktop extends JPanel implements Surface {
   }
 
   public void image(int i, int sx, int sy, int sw, int sh, double x, double y, double w, double h) {
-    if (opacity < 1) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, opacity));
+    if (opacity < 1) g.setComposite(AlphaComposite.SrcOver.derive(layer * opacity));
     g.drawImage(art[i], px(x), px(y), px(x + w), px(y + h), sx, sy, sx + sw, sy + sh, null);
-    if (opacity < 1) g.setComposite(AlphaComposite.SrcOver);
+    if (opacity < 1) g.setComposite(AlphaComposite.SrcOver.derive(layer));
   }
 
   public void shade(double x, double y, double w, double h, int from, int to, boolean vertical) {

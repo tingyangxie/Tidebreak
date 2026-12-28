@@ -24,6 +24,7 @@ final class Layout {
     DAWN,
     LOG,
     STORM,
+    GALE,
     PREVIEW,
     AUTOPLAY,
     SCORE,
@@ -60,7 +61,8 @@ final class Layout {
     return action == FX_LEVEL || action == SEA_LEVEL;
   }
 
-  static final Action[] FILM_OPTIONS = {DAWN, LOG, STORM};
+  static final Action[] FILM_OPTIONS = {DAWN, LOG, STORM, GALE};
+  static final Action[] FILM_ORDER = {GALE, DAWN, LOG, STORM};
   static final Action[] SEAS = {AREA1, AREA2, AREA3};
   static final double[][] PORTS = {{.196, .60}, {.486, .264}, {.805, .555}};
 
@@ -160,9 +162,9 @@ final class Layout {
     int w = g.w, h = g.h;
     cx = w * .5;
     cy = h * .5;
+    homeX = round(max(232, min(.275 * w, 388)) / HALF) * HALF;
     switch (g.page) {
       case HOME:
-        homeX = round(max(232, min(.275 * w, 388)) / HALF) * HALF;
         int primary = 45 * GRID, secondary = (primary - GUTTER) / 2;
         put(SAIL, homeX, cy + 36, primary, ROW);
         put(NIGHT, homeX - (secondary + GUTTER) / 2, cy + 112, secondary, BUTTON);
@@ -172,12 +174,13 @@ final class Layout {
         put(SETTINGS, w - 88, 48, 128, BUTTON);
         break;
       case GALLERY:
-        double cardWidth = min(328, 4 * floor((w - 2 * EDGE - 2 * GUTTER) / 12.));
-        for (int i = 0; i < 3; i++)
-          put(FILM_OPTIONS[i], cx + (i - 1) * (cardWidth + GUTTER), cy - 42, cardWidth, 256);
-        put(PREVIEW, cx + cardWidth * 1.5 + GUTTER - 128, cy + 146, 256, BUTTON);
-        put(AUTOPLAY, cx - cardWidth * 1.5 - GUTTER + 136, cy + 146, 272, BUTTON).enabled = !g.calm;
-        put(SCORE, cx - cardWidth * 1.5 - GUTTER + 400, cy + 146, 224, BUTTON);
+        double cardWidth = min(264, 4 * floor((w - 2 * EDGE - 3 * GUTTER) / 16.));
+        double half = cardWidth * 2 + 1.5 * GUTTER;
+        for (int i = 0; i < FILM_ORDER.length; i++)
+          put(FILM_ORDER[i], cx + (i - 1.5) * (cardWidth + GUTTER), cy - 42, cardWidth, 256);
+        put(PREVIEW, cx + half - 128, cy + 146, 256, BUTTON);
+        put(AUTOPLAY, cx - half + 136, cy + 146, 272, BUTTON).enabled = !g.calm;
+        put(SCORE, cx - half + 400, cy + 146, 224, BUTTON);
         put(BACK, 84, 48, 120, BUTTON);
         put(LANGUAGE, w - 80, 48, 112, BUTTON);
         break;

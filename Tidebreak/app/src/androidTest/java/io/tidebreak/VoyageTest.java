@@ -20,7 +20,7 @@ public class VoyageTest extends Instrumentation {
   long downTime;
   int w, h;
   float scale;
-  boolean capture, english, tour, openings;
+  boolean capture, english, tour, openings, arrival;
   Tap audio;
   long origin;
 
@@ -81,6 +81,7 @@ public class VoyageTest extends Instrumentation {
     capture = args != null && "yes".equals(args.getString("capture"));
     english = args != null && "yes".equals(args.getString("english"));
     tour = args != null && "yes".equals(args.getString("tour"));
+    arrival = args != null && "yes".equals(args.getString("arrival"));
     openings = args != null && "yes".equals(args.getString("openings"));
     start();
   }
@@ -108,9 +109,13 @@ public class VoyageTest extends Instrumentation {
       origin = SystemClock.elapsedRealtime();
       board.mixer.device = audio;
       if (game.page == Game.Page.INTRO) {
-        if (openings) watch(Game.Page.HOME, 0);
-        else tap(SKIP);
-      }
+        if (openings || arrival) {
+          if (arrival && game.opening.style != Opening.GALE)
+            throw new AssertionError("Feature was not the default");
+          watch(Game.Page.HOME, 0);
+          sleep(1350);
+        } else tap(SKIP);
+      } else if (arrival) throw new AssertionError("Use an unused profile for the automatic film");
       expect(Game.Page.HOME);
       if (english != game.english) tap(LANGUAGE);
       if (openings) {
@@ -122,7 +127,11 @@ public class VoyageTest extends Instrumentation {
           if (game.opening.style != i) throw new AssertionError("Selection");
           tap(PREVIEW);
           expect(Game.Page.INTRO);
-          watch(Game.Page.GALLERY, i + 1);
+          if (i == Opening.GALE) {
+            watch(Game.Page.HOME, i + 1);
+            sleep(680);
+            tap(FILMS);
+          } else watch(Game.Page.GALLERY, i + 1);
           sleep(330);
         }
         tap(AUTOPLAY);
@@ -134,7 +143,7 @@ public class VoyageTest extends Instrumentation {
         tap(SKIP);
         expect(Game.Page.GALLERY);
         tap(SCORE);
-        tap(DAWN);
+        tap(GALE);
         tap(BACK);
         expect(Game.Page.HOME);
         stopTap();
@@ -161,7 +170,7 @@ public class VoyageTest extends Instrumentation {
         sleep(680);
         tap(STORM);
         sleep(750);
-        tap(DAWN);
+        tap(GALE);
         tap(BACK);
         expect(Game.Page.SETTINGS);
         tap(CLOSE);
@@ -302,7 +311,8 @@ public class VoyageTest extends Instrumentation {
   }
 
   void watch(Game.Page destination, int n) {
-    long start = SystemClock.elapsedRealtime(), limit = start + 24000;
+    long start = SystemClock.elapsedRealtime(),
+        limit = start + Opening.LENGTH[game.opening.style] * 1000L + 15000;
     double initial = game.opening.time;
     long[] last = {0}, worst = {0}, draws = {0};
     boolean[] done = {false};

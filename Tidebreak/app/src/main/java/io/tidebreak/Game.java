@@ -51,6 +51,7 @@ final class Game {
     return desktop ? 73 : night() ? w - 100 : w - 243;
   }
 
+  double landfall = -1;
   double aimX, aimY, mouseX, mouseY, enteredAt, stickStart, lastTap = -1;
   boolean movedStick;
   double centerTime = -1;
@@ -112,6 +113,7 @@ final class Game {
     page = next;
     recentSetting = null;
     enteredAt = clock;
+    landfall = -1;
     audio.scene(this);
     accumulator = 0;
   }
@@ -281,6 +283,7 @@ final class Game {
       case DAWN:
       case LOG:
       case STORM:
+      case GALE:
         opening.choose(id.ordinal() - Layout.Action.DAWN.ordinal());
         break;
       case SCORE:
@@ -436,6 +439,7 @@ final class Game {
   }
 
   void pointerMenu(double x, double y) {
+    if (page == Page.INTRO) opening.revealControls();
     layout.arrange();
     if (Layout.level(pressed)) {
       hover = pressed;
@@ -449,6 +453,7 @@ final class Game {
     Layout.Action choice = page == Page.INTRO ? Layout.Action.SKIP : layout.hit(x, y);
     if (page != Page.PLAY) {
       if (menuPointer != -1 || choice == null) return;
+      if (page == Page.INTRO) opening.revealControls();
       pressed = hover = choice;
       menuPointer = id;
       if (Layout.level(choice)) {
