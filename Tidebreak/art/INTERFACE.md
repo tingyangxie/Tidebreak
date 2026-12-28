@@ -1,4 +1,4 @@
-# 破浪舰队界面规范
+# 浪间齐射 · 界面规范
 
 ## 信息与操作
 
@@ -7,7 +7,14 @@
 - 标准导航共用 `Layout.Slot`。鼠标、触摸均须在按下的同一个按钮内松开才执行。摇杆和战斗暂停在按下时响应。方向键和 Tab 可移动焦点，Enter 确认，Esc 或系统返回键退出当前层。暂停中改设置会回到暂停页。
 - 设置在修改后立即生效，存档沿用上一版。语言从首页或设置任选，战斗消息按当前语言绘制。菜单使用文字、图标和选中框共同表达状态。低动态会降低天气、闪光和船体运动强度，高对比度加深状态栏和海图底色。
 - 音量条有五格，点按选档，拖动试听，松手写入本地。拖到最左为 0%，系统取消操作恢复原值。键盘聚焦后用左右键调节，Tab 继续导航。
-- 四张开场卡片用相同的 8 单位内边距、预览窗和标题基线。正片排在首位，用胶片图标识别，后三张沿用原编号。选中时显示金边和勾，预览只播放当前选择。减弱动态效果会关闭自动播放，保留手动预览和跳过。
+- 五张开场卡片统一留 8 单位内边距。左起两张大卡片为《四海航迹》和《风暴归航》，分别用舵轮和胶片标识。右列三张小卡片共用缩略图、标题和时长基线。选中时显示金边和勾，预览只播放当前选择。减弱动态效果会关闭自动播放，保留手动预览和跳过。
+
+## 像素标题与双语正文
+
+- 首页英文标志 `TIDEBREAK` 占安全区宽度的约 47%，按 4 单位对齐，最大宽度 480。中文「浪间齐射」宽 200，位于标志下方正中，两侧配金色短饰线。切换为英语时，中文位置显示罗盘。
+- `Callsign.java` 给四个字各留 20 × 20 格，逐笔绘制转折和空隙，再加轮廓、高光及底部投影。冰蓝、黄铜和深色墨迹三套配色共用笔形，分别用于主界面与海战、晨光、日志。游戏按最近邻采样显示标题。
+- 界面统一使用项目内的 Tidebreak Pixel。字体源为 12 像素等高、宽度随字形变化的点阵轮廓。正文、说明和弱提示用 Medium，按钮、标题和战斗数字用 Bold。加粗时保留直角和字腔，数字与负号等宽，避免倒计时和耐久改变时左右跳动。
+- 中英切换、开场、海图、设置、教程、战斗状态、浮动提示与结算都用同一套字库。测试会分别测量两种语言和多种宽高比下的实际宽度，并检查片尾与主页交接。
 
 ## 尺寸与字重
 
@@ -21,10 +28,12 @@
 | 文字 | 结算标题 40，页面标题 32，小标题 24，操作 20 到 22，正文 18，辅助信息 16。仅短标和长词适配缩至 14 |
 | 颜色 | 深蓝 `#061728`，卡片 `#0B2639`，主字 `#EFFFF9`，次字 `#AFC9CD`，关键操作 `#FFC85E`，焦点 `#72EBD6`，警告 `#FF6759` |
 
-`Ui` 管理色板、字阶、边框和按钮状态，`Layout` 定义交互位置及焦点顺序，`Words` 集中保存双语文案。新增文案时，在 `Tidebreak` 下执行 `python3 art/type.py 字体源目录`，再运行 `sh desktop/build.sh --test`。字体源目录内应有 `NotoSansSC.ttf` 和 `OFL.txt`，需要 Python fontTools。构建或游玩不依赖 Python，成品字库已随源码提供。
+`Ui` 管理色板、字阶、边框和按钮状态，`Layout` 定义交互位置及焦点顺序，`Words` 集中保存双语文案。成品字库已随源码提供，构建和游玩可直接离线进行。
+
+更新字库时需安装 Python fontTools。将下方发布页中的 12px proportional TTF 压缩包解压，保留 `fusion-pixel-12px-proportional-zh_hans.ttf`、`OFL.txt` 和 `LICENSES/`。在 `Tidebreak` 下执行 `python3 art/type.py 字体源目录`，再运行 `sh desktop/build.sh --test`。脚本扫描源码中的中英文字符，补画缺失的减号和大于等于号，生成两个字重并保留许可证。源 TTF 的 SHA-256 为 `7e93fedda2c55bb37badb2262aaf43b08e3cb5976a0e3de2d90986ce59fe902e`。
 
 ## 参考与素材
 
 - 可读性、键盘导航和返回层级参考 [Xbox 文字可读性指南](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/101) 与 [Xbox 菜单导航指南](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/112)。高对比度和减弱动效的设计参考 [Sea of Thieves 辅助设置](https://www.seaofthieves.com/accessibility)。上表尺寸根据本作的横屏画布和文字实测制定。
-- 两端共享字库。由 [Google Fonts 中的 Noto Sans SC](https://github.com/google/fonts/blob/main/ofl/notosanssc/METADATA.pb) 截取中英文字形并生成 520 / 760 两种静态字重，内部命名 Tidebreak Sans，许可见 [SIL OFL 1.1](../app/src/main/assets/fonts/OFL.txt)。
+- 两端共享字库。基于 [缝合像素字体 Fusion Pixel Font 2026.11.10](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10) 的简体中文 12px 比例字体制作。随包附有 [SIL OFL 1.1](../app/src/main/assets/fonts/OFL.txt) 和[上游字体许可](../app/src/main/assets/fonts/LICENSES)。
 - 标题字、图标、港口、海图和三桅船由本目录的 Java 绘图程序生成，随应用离线加载。
