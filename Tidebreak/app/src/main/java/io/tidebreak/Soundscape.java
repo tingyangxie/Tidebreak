@@ -54,6 +54,9 @@ final class Soundscape implements Battle.Audio {
   private final int[] lastChoice = new int[FX_COUNT];
   private final long[] next = new long[FX_COUNT];
   private final Random variation;
+  private final Random featureVariation = new Random(0);
+  private final int[] featureChoices = new int[FX_COUNT];
+  private Opening feature;
   private final float[] left = new float[BLOCK], right = new float[BLOCK];
   private long clock;
   private float master = 0, duck = 1, effectsGain = 1, wavesGain = 1, effects = 1, waves = 1;
@@ -186,10 +189,12 @@ final class Soundscape implements Battle.Audio {
     Voice prop = propVoices[index < Passage.WINGS ? 0 : index];
     boolean shot = index == Passage.SHOT;
     boolean bird = index == Passage.WINGS;
-    boolean outbound = shot && scoreClock > 20 * RATE;
+    boolean outbound = shot && feature != null && feature.frame > Passage.DECK;
     prop.set(
         props[index],
-        index == Passage.CANVAS && scoreClock > 18 * RATE ? .83f : PROP_GAIN[index],
+        index == Passage.CANVAS && feature != null && feature.frame > Passage.OVERHEAD
+            ? .83f
+            : PROP_GAIN[index],
         shot || bird ? 0 : PROP_PAN[index],
         1,
         outbound ? 1.12f : 1);
@@ -202,13 +207,18 @@ final class Soundscape implements Battle.Audio {
   }
 
   public synchronized void at(int id, double dx, double dy) {
-    if (!enabled || !active || clock < next[id]) return;
+    // The live sea can vary from run to run. The film has a fixed take and a 60 Hz cue clock,
+    // so it is independent of previous battles, gallery clicks and audio buffer boundaries.
+    long now = feature == null ? clock : (long) feature.frame * RATE / Opening.FPS;
+    if (!enabled || !active || now < next[id]) return;
+    Random take = feature == null ? variation : featureVariation;
+    int[] previous = feature == null ? lastChoice : featureChoices;
     double distance = hypot(dx, dy);
     if (distance > 790 || (id == SPLASH && distance > 565)) return;
     int choice = 0, count = COUNTS[id];
     if (count > 1) {
-      choice = variation.nextInt(count - (lastChoice[id] >= 0 ? 1 : 0));
-      if (choice >= lastChoice[id] && lastChoice[id] >= 0) choice++;
+      choice = take.nextInt(count - (previous[id] >= 0 ? 1 : 0));
+      if (choice >= previous[id] && previous[id] >= 0) choice++;
     }
     Voice v = null;
     double oldest = -1;
@@ -224,12 +234,11 @@ final class Soundscape implements Battle.Audio {
       }
     }
     if (v == null) return;
-    next[id] = clock + round(RATE * INTERVAL[id]);
-    lastChoice[id] = choice;
+    next[id] = now + round(RATE * INTERVAL[id]);
+    previous[id] = choice;
     double pan = Battle.clamp(dx / 342, -.85, .85);
-    double gain =
-        LEVELS[id] * (.89 + variation.nextDouble() * .17) / (1 + pow(distance / 438, 1.65));
-    double pitch = .944 + .104 * variation.nextDouble();
+    double gain = LEVELS[id] * (.89 + take.nextDouble() * .17) / (1 + pow(distance / 438, 1.65));
+    double pitch = .944 + .104 * take.nextDouble();
     double clarity = 1 / (1 + distance / 208);
     v.set(tracks[id][choice], (float) gain, (float) pan, (float) clarity, (float) pitch);
     if (effectsGain > 0 && (id == BROADSIDE || id == SINK || id == THUNDER)) recess = 26;
@@ -245,7 +254,19 @@ final class Soundscape implements Battle.Audio {
       for (Voice v : voices) v.samples = null;
       Arrays.fill(next, 0);
     }
+    feature = film && g.opening.style == Opening.GALE ? g.opening : null;
     if (film && page != Game.Page.INTRO) {
+      if (feature != null) {
+        featureVariation.setSeed(35897);
+        // Cold start uses the scored positions. If a sea is already running, preserve its phase.
+        for (Voice bed : beds) {
+          int offset = featureVariation.nextInt(bed.samples.length - 1);
+          if (clock == 0) bed.position = offset;
+        }
+        Arrays.fill(featureChoices, -1);
+        duck = 1;
+        recess = 0;
+      }
       scoreIndex = g.opening.style;
       scoreSample = 0;
       scoreLevel = 0;

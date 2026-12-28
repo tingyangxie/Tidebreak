@@ -51,7 +51,33 @@ final class SoundCheck {
     return render(mix, 180);
   }
 
+  static long take(long seed, boolean previouslyPlayed) throws Exception {
+    Soundscape mixer = load(seed);
+    Game g = new Game(new Regression.Memory(), mixer);
+    g.seaVolume = 0;
+    g.opening.music = false;
+    mixer.scene(g);
+    if (previouslyPlayed) {
+      mixer.play(BROADSIDE);
+      mixer.play(GULL);
+      mixer.play(CLICK);
+    }
+    render(mixer, 215);
+    g.opening.start(false);
+    short[] block = new short[Soundscape.BLOCK * 2];
+    Readout recording = new Readout();
+    for (int i = 0; i < Opening.LENGTH[Opening.GALE] * 100; i++) {
+      g.tick(.01);
+      mixer.render(block);
+      recording.add(block);
+    }
+    mixer.close();
+    check(recording.peak > 2000, "Film effects missing");
+    return recording.hash;
+  }
+
   static void passage() throws Exception {
+    check(take(41, false) == take(20, true), "Opening cues changed with gameplay sound history");
     Soundscape mixer = load(168);
     Game g = new Game(new Regression.Memory(), mixer);
     g.opening.boot();
