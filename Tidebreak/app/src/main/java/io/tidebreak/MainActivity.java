@@ -167,6 +167,9 @@ public final class MainActivity extends Activity {
     Board() {
       super(MainActivity.this);
       setKeepScreenOn(true);
+      // Preserve the square corners of the shared font without platform grid fitting.
+      paint.setHinting(Paint.HINTING_OFF);
+      paint.setSubpixelText(true);
       String[] names = IMAGES;
       try {
         for (int i = 0; i < names.length; i++) {

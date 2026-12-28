@@ -3,8 +3,8 @@ package io.tidebreak;
 /** All player-facing text. Select the language at draw time, including live alerts. */
 enum Words {
   SWITCH("中文", "中文"),
-  TITLE("破浪舰队", "TIDEBREAK"),
-  WINDOW("破浪舰队  ·  Tidebreak", "Tidebreak"),
+  TITLE("浪间齐射", "TIDEBREAK"),
+  WINDOW("浪间齐射  ·  Tidebreak", "Tidebreak"),
   SAIL("扬帆起航", "Set sail"),
   SELECT("选择海域", "Sea chart"),
   GUIDE("航海手册", "Field guide"),
@@ -15,6 +15,8 @@ enum Words {
   JOURNAL("航海日志", "The Sea Log"),
   STORM("雷霆交锋", "Stormfront"),
   GALE("风暴归航", "Through the Gale"),
+  SHOWCASE("四海航迹", "Under Sail"),
+  PLAY_STYLE("实机特辑", "Gameplay"),
   FULL("正片", "Feature"),
   FIRST_STYLE("像素海港", "Pixel harbor"),
   SECOND_STYLE("铜版海图", "Etched chart"),

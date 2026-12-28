@@ -368,7 +368,7 @@ public final class Desktop extends JPanel implements Surface {
     SwingUtilities.invokeLater(
         () -> {
           try {
-            JFrame f = new JFrame("Tidebreak");
+            JFrame f = new JFrame("浪间齐射  ·  Tidebreak");
             Desktop panel = new Desktop();
             panel.game.opening.boot();
             f.setContentPane(panel);
