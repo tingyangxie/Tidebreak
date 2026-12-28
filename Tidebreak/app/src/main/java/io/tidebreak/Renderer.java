@@ -173,6 +173,22 @@ final class Renderer {
     s.image(Surface.WORDMARK, 0, 0, 214, 46, x - size / 2, y - height / 2, size, height);
   }
 
+  void callsign(double x, double y, double width, int style, double visible) {
+    if (visible <= 0) return;
+    s.alpha(visible);
+    s.image(
+        Surface.CALLSIGN,
+        0,
+        style * 26,
+        100,
+        26,
+        x - width / 2,
+        y - width * .13,
+        width,
+        width * .26);
+    s.alpha(1);
+  }
+
   void arrow(double x, double y, double a, int color) {
     for (int j = -1; j <= 1; j += 2)
       line(x, y, x - 14 * cos(a + j * .59), y - 14 * sin(a + j * .59), 4, color);
@@ -589,6 +605,9 @@ final class Renderer {
       if (film || y < 2 || y > h + 12 || x < 0 || x > w) continue;
       // Avoid snapping the health bar from one side of a moving ship to the other.
       double a = 51 * size, yy = y - 43 * size - max(0, e.motion.height) * (game.calm ? .59 : 1);
+      // When the mast passes under the instruments, move the warning to the water
+      // below the hull. Keep the same baseline for the health and warning bars.
+      if (yy < 88) yy = max(90, y + 40 * size);
       int color = e.kind == 2 ? 0xffda9aff : RED;
       box(x - a / 2 - 2, yy - 2, a + 4, 10, INK);
       box(x - a / 2, yy, a * e.hp / e.maxHp, 6, color);
@@ -603,7 +622,8 @@ final class Renderer {
             !game.desktop
                 && abs(yy - (h - 72)) < 60
                 && abs(x + a / 2 + badge / 2 - game.boostX()) < 50 + badge / 2;
-        double side = x > w - a / 2 - badge - 12 || nearBoost ? -1 : 1;
+        boolean underChart = x + a / 2 + badge + 10 > w - 198 && yy > 78 && yy < 209;
+        double side = x > w - a / 2 - badge - 12 || underChart || nearBoost ? -1 : 1;
         double tx = x + side * (a / 2 + badge / 2 + 6);
         ui.slab(tx, yy + 3, badge, 24, 4, INK);
         ui.txt(

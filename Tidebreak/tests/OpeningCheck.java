@@ -20,14 +20,65 @@ final class OpeningCheck {
     }
   }
 
+  /** Check outcomes, not just the duration: gameplay tuning can invalidate an old take. */
+  private static final class OnScreen {
+    boolean interrupted, refocused, sunk, towed, returned, avoided, exposed, crown, moored;
+    int liveFrames, visited, armor;
+
+    void sample(Opening opening) {
+      Battle b = opening.voyage;
+      if (b == null) return;
+      liveFrames++;
+      visited |= 1 << b.level;
+      SeaReplay play = opening.showcase.live;
+      check(
+          play.sea == b && play.game.page == Game.Page.PLAY && !play.game.desktop,
+          "Each gameplay shot uses a live mobile session");
+      switch (b.mission) {
+        case REEF:
+          interrupted |= b.disrupted == 1 && b.waveNotice > 0 && b.focus < .2 && b.aiming;
+          refocused |= interrupted && b.focus >= Battle.FOCUS_TIME;
+          sunk |= b.ended && b.enemies.isEmpty() && b.salvos == 2 && b.hits >= 5;
+          break;
+        case RESCUE:
+          towed |= b.towed.size() == 2 && b.towed.get(0).range(b.towed.get(1)) > 39;
+          returned |= b.ended && b.player.hp > 0 && b.mission.won(b);
+          break;
+        case FLAGSHIP:
+          armor |= 1 << (b.armor() / 30);
+          avoided |=
+              b.lightning > 0
+                  && b.dashCd > 0
+                  && Math.hypot(b.stormX - b.player.x, b.stormY - b.player.y) > 67;
+          exposed |= b.armor() == 0 && play.boss.hp < play.boss.maxHp && play.boss.x > b.player.x;
+          break;
+        case SALVAGE:
+          crown |= b.dive.complete() && b.dive.sites[2].rise > .9 && b.player.speed < 20;
+          moored |= b.ended && b.mission.won(b);
+          break;
+      }
+    }
+
+    void verify(double rate) {
+      check(
+          visited == 15 && Math.abs(liveFrames * 60 / rate - 2038) < 13,
+          "All four live shots at " + rate);
+      check(interrupted && refocused && sunk, "Wave interrupts focus before the final salvo");
+      check(towed && returned, "Both skiffs in tow and back at port");
+      check(avoided && exposed && armor == 7, "Lightning dodge and 60/30/0 armor progression");
+      check(crown && moored, "Recover the final relic and sail back to the beacon");
+    }
+  }
+
   static void upgradeAndPause() {
     Memory v5 = new Memory();
     v5.write("seenOpening", 1);
+    v5.write("seenGale", 1);
     v5.write("v4-stars0", 2);
     Game feature = new Game(v5, i -> {});
     feature.opening.boot();
     check(
-        feature.page == Game.Page.INTRO && feature.opening.style == Opening.GALE,
+        feature.page == Game.Page.INTRO && feature.opening.style == Opening.SHOWCASE,
         "Default upgrade film");
     feature.back();
     Game revisit = new Game(v5, i -> {});
@@ -41,6 +92,12 @@ final class OpeningCheck {
     check(
         choice.page == Game.Page.HOME && choice.opening.style == Opening.DAWN,
         "Existing short preserved");
+    policy.write("opening", Opening.GALE);
+    choice = new Game(policy, i -> {});
+    choice.opening.boot();
+    check(
+        choice.page == Game.Page.HOME && choice.opening.style == Opening.GALE,
+        "Keep a saved Gale selection");
     Memory optOut = new Memory();
     optOut.write("seenOpening", 1);
     optOut.write("showOpening", 0);
@@ -61,17 +118,25 @@ final class OpeningCheck {
     check(
         revisit.page == Game.Page.GALLERY && revisit.opening.voyage == null,
         "Preview returns to paused gallery");
+    tap(revisit, SHOWCASE);
+    tap(revisit, PREVIEW);
+    for (int j = 0; j < Opening.LENGTH[Opening.SHOWCASE] * 10; j++) revisit.tick(.1);
+    check(
+        revisit.page == Game.Page.GALLERY
+            && revisit.opening.showcase == null
+            && revisit.battle == paused,
+        "Discard the preview after all four replays");
     tap(revisit, BACK);
     tap(revisit, CLOSE);
     check(
         revisit.page == Game.Page.PAUSED && revisit.battle == paused && paused.time == time,
-        "Paused combat remains untouched for 36 seconds");
+        "Paused combat remains untouched through both long films");
     tap(revisit, RESUME);
     check(revisit.page == Game.Page.PLAY && revisit.battle == paused, "Resume original voyage");
     tap(quiet, SETTINGS);
     tap(quiet, FILMS);
     tap(quiet, PREVIEW);
-    for (int j = 0; j < Opening.LENGTH[Opening.GALE] * 10; j++) quiet.tick(.1);
+    for (int j = 0; j < Opening.LENGTH[quiet.opening.style] * 10; j++) quiet.tick(.1);
     check(quiet.page == Game.Page.HOME && quiet.battle == null, "Land at home from main settings");
   }
 
@@ -168,8 +233,10 @@ final class OpeningCheck {
         HashMap<String, Integer> data = new HashMap<>(state.data);
         tap(g, PREVIEW);
         int maxHit = 0, steps = 0;
+        OnScreen shown = new OnScreen();
         boolean aligned = true, crest = false;
         do {
+          if (style == Opening.SHOWCASE) shown.sample(g.opening);
           if (g.opening.voyage != null) maxHit = Math.max(maxHit, g.opening.voyage.hits);
           if (style == Opening.GALE && g.opening.voyage != null) {
             Battle b = g.opening.voyage;
@@ -180,9 +247,18 @@ final class OpeningCheck {
           steps++;
         } while (g.page == Game.Page.INTRO && steps < Opening.FPS * Opening.LENGTH[style] + 1);
         check(
-            g.page == (style == Opening.GALE ? Game.Page.HOME : Game.Page.GALLERY)
+            g.page == (Opening.feature(style) ? Game.Page.HOME : Game.Page.GALLERY)
                 && g.opening.voyage == null,
             "Correct destination");
+        if (style == Opening.SHOWCASE) {
+          shown.verify(rate);
+          check(
+              sound.cues[Battle.ABOARD] == 1 && sound.cues[Battle.WINCH] == 2,
+              "Off-camera pickups are silent");
+          check(
+              g.opening.showcase == null && g.dives == 0,
+              "Playback releases its session and treasure");
+        }
         if (style == Opening.GALE) {
           check(maxHit == 3, "Feature return fire");
           check(aligned && crest, "Bow crosses the crest without breaking screen direction");
@@ -206,10 +282,27 @@ final class OpeningCheck {
             "No duplicate cues at other frame rates");
         previous = sound.cues;
       }
+      Events choppySound = new Events();
+      Game delayed = new Game(new Memory(), choppySound);
+      tap(delayed, FILMS);
+      tap(delayed, Layout.FILM_OPTIONS[style]);
+      tap(delayed, PREVIEW);
+      // A missed render can span a live cut. All cues must survive, once and in time.
+      for (int j = 0; j < Opening.LENGTH[style]; j++) {
+        delayed.tick(.35);
+        delayed.tick(.12);
+        delayed.tick(.48);
+        delayed.tick(.05);
+      }
+      check(
+          delayed.page == (Opening.feature(style) ? Game.Page.HOME : Game.Page.GALLERY)
+              && delayed.opening.frame == Opening.LENGTH[style] * Opening.FPS,
+          "A late draw cannot stretch a cut");
+      check(Arrays.equals(previous, choppySound.cues), "Cues survive a late draw");
     }
     Game g = new Game(new Memory(), i -> {});
     g.opening.boot();
-    for (int i = 0; i < Opening.LENGTH[Opening.GALE] * 10 - 1; i++) g.tick(.1);
+    for (int i = 0; i < Opening.LENGTH[g.opening.style] * 10 - 1; i++) g.tick(.1);
     g.down(7, 267, 316);
     g.tick(.1);
     g.up(7);

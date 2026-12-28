@@ -39,18 +39,22 @@ final class Menus {
     r.label(g.medals() + " / 9", x + 14, y - 1, ACTION, CREAM);
   }
 
+  double logoWidth() {
+    return min(480, 4 * floor(g.w * .47 / 4));
+  }
+
   void homeTitle() {
-    double x = l.homeX, cy = l.cy, w = g.w;
+    double x = l.homeX, y = l.cy - 56;
+    r.logo(x, l.cy - 138, logoWidth());
     if (!g.english) {
-      r.label(t(Words.TITLE), x, cy - 156, TITLE, CREAM);
-      u.ornament(x - 113, cy - 156, 66);
-      u.ornament(x + 113, cy - 156, 66);
+      r.callsign(x, y, 200, 0, 1);
+      u.ornament(x - 143, y, 62);
+      u.ornament(x + 143, y, 62);
     } else {
-      u.glyph(COMPASS, x, cy - 158, 48);
-      u.ornament(x - 80, cy - 158, 80);
-      u.ornament(x + 80, cy - 158, 80);
+      u.glyph(COMPASS, x, y, 44);
+      u.ornament(x - 86, y, 88);
+      u.ornament(x + 86, y, 88);
     }
-    r.logo(x, cy - 87, min(w * .45, 452));
   }
 
   void home() {
@@ -90,29 +94,32 @@ final class Menus {
       int rim = u.lit(id) ? MINT : selected ? SUN : RAIL;
       u.frame(c.x, py, c.w, c.h, selected ? MID : CARD, rim);
       double left = c.left() + 8, top = py - c.h / 2 + 8;
-      r.cinema.poster(i, left, top, c.w - 16, 152);
-      if (i == Opening.GALE) {
-        u.slab(left + 30, top + 24, 44, 30, 4, SUN);
-        u.glyph(FILM, left + 30, top + 24, 22, 1);
+      String title = t(Opening.NAMES[i]),
+          style = t(Opening.STYLES[i]),
+          length = time(Opening.LENGTH[i]);
+      int ink = selected ? SUN : ICE;
+      boolean feature = Opening.feature(i);
+      if (feature) {
+        r.cinema.poster(i, left, top, c.w - 16, 168);
+        u.slab(left + 30, top + 24, 44, 30, 4, i == Opening.SHOWCASE ? MINT : SUN);
+        u.glyph(i == Opening.SHOWCASE ? WHEEL : FILM, left + 30, top + 24, 24, 1);
+        u.txt(title, c.x, py + 72, SUB, ink, true, c.w - 24);
+        u.txt(style + "   ·   " + length, c.x, py + 106, BODY, DIM, false, c.w - 24);
       } else {
-        u.slab(left + 30, top + 24, 44, 30, 4, INK_BLUE);
-        r.label(no(i), left + 30, top + 23, META, CREAM);
+        double thumb = min(128, 96 + 4 * floor((c.w - 296) / 12));
+        r.cinema.poster(i, left, top, thumb, 64);
+        double start = left + thumb + 16;
+        double available = c.w - thumb - 40;
+        u.left(title, start, py - 14, ACTION, ink, true, available);
+        u.left(style + "  ·  " + length, start, py + 14, META, DIM, false, available);
       }
       if (selected) {
-        double check = c.x + c.w / 2 - 32;
-        r.dot(check, top + 24, 18, INK);
-        r.dot(check, top + 24, 16, SUN);
-        u.glyph(CHECK, check, top + 24, 24, 1);
+        double check = feature ? c.x + c.w * .5 - 32 : left + 18;
+        double v = top + (feature ? 24 : 18);
+        r.dot(check, v, feature ? 18 : 14, INK);
+        r.dot(check, v, feature ? 16 : 12, SUN);
+        u.glyph(CHECK, check, v, feature ? 24 : 18, 1);
       }
-      u.txt(t(Opening.NAMES[i]), c.x, py + 64, SUB, selected ? SUN : ICE, true, c.w - 24);
-      u.txt(
-          t(Opening.STYLES[i]) + "   ·   " + time(Opening.LENGTH[i]),
-          c.x,
-          py + 98,
-          BODY,
-          DIM,
-          false,
-          c.w - 24);
     }
     Slot auto = l.get(AUTOPLAY);
     u.toggle(SCORE, Words.SCORE, o.music);

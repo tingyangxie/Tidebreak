@@ -155,8 +155,8 @@ final class Logbook {
       c.s.image(ENGRAVINGS, 304, 732, 880, 260, -440, -130, 880, 260);
       if (t > 8.68) {
         double opacity = ease(t, 8.7, 9.25);
-        String name = c.g.t(c.g.english ? Words.LOG_ROUTE : Words.TITLE);
-        r.label(name, 0, 61, c.g.english ? 22 : 28, tint(INK, opacity));
+        if (c.g.english) r.label(c.g.t(Words.LOG_ROUTE), 0, 61, 22, tint(INK, opacity));
+        else r.callsign(0, 61, 160, 2, opacity);
       }
       c.s.pop();
       double stamp = ease(t, 9.06, 9.37);

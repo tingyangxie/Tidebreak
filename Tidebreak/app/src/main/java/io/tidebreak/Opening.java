@@ -9,11 +9,13 @@ import java.util.Random;
  * A film has its own clock, input script and sea. It cannot award medals or replace a paused game.
  */
 final class Opening {
-  static final int DAWN = 0, LOG = 1, STORM = 2, GALE = 3, FPS = 60;
-  static final int[] LENGTH = {12, 12, 13, 36};
-  static final Words[] NAMES = {Words.FIRST_LIGHT, Words.JOURNAL, Words.STORM, Words.GALE};
+  static final int DAWN = 0, LOG = 1, STORM = 2, GALE = 3, SHOWCASE = 4, FPS = 60;
+  static final int[] LENGTH = {12, 12, 13, 36, 56};
+  static final Words[] NAMES = {
+    Words.FIRST_LIGHT, Words.JOURNAL, Words.STORM, Words.GALE, Words.SHOWCASE
+  };
   static final Words[] STYLES = {
-    Words.FIRST_STYLE, Words.SECOND_STYLE, Words.THIRD_STYLE, Words.FULL
+    Words.FIRST_STYLE, Words.SECOND_STYLE, Words.THIRD_STYLE, Words.FULL, Words.PLAY_STYLE
   };
   final Game g;
   Game.Page from = Game.Page.HOME;
@@ -21,22 +23,31 @@ final class Opening {
   int style, frame;
   double time, controlsUntil;
   Battle voyage;
+  Showcase showcase;
+
+  static boolean feature(int style) {
+    return style == GALE || style == SHOWCASE;
+  }
+
+  boolean feature() {
+    return feature(style);
+  }
 
   Opening(Game game) {
     g = game;
     music = g.store.read("filmMusic", 1) == 1;
-    style = max(0, min(LENGTH.length - 1, g.store.read("opening", GALE)));
+    style = max(0, min(LENGTH.length - 1, g.store.read("opening", SHOWCASE)));
     everyLaunch = g.store.read("showOpening", 0) == 1;
   }
 
   void boot() {
-    // Introduce the feature once, including to V5 captains with no explicit launch policy.
+    // Only introduce the new film once. Keep explicit selections and launch preferences.
     boolean first = g.store.read("seenOpening", 0) == 0;
-    boolean feature = g.store.read("seenGale", 0) == 0 && g.store.read("opening", -1) == -1;
+    boolean feature = g.store.read("seenShowcase", 0) == 0 && g.store.read("opening", -1) == -1;
     boolean disabled = g.calm || g.store.read("showOpening", -1) == 0;
     if (disabled) {
       if (first) g.saveOption("seenOpening", true);
-      if (feature) g.saveOption("seenGale", true);
+      if (feature) g.saveOption("seenShowcase", true);
     } else if (everyLaunch || first || feature) start(true);
   }
 
@@ -57,6 +68,7 @@ final class Opening {
     time = 0;
     controlsUntil = 3.42;
     voyage = null;
+    showcase = style == SHOWCASE ? new Showcase() : null;
     g.show(Game.Page.INTRO);
   }
 
@@ -74,7 +86,7 @@ final class Opening {
 
   boolean returnsHome() {
     return automatic
-        || (style == GALE
+        || (feature()
             && (from == Game.Page.HOME
                 || (from == Game.Page.SETTINGS && g.settingsFrom == Game.Page.HOME)));
   }
@@ -82,10 +94,12 @@ final class Opening {
   private void finish(boolean complete) {
     if (automatic) {
       g.saveOption("seenOpening", true);
-      if (style == GALE) g.saveOption("seenGale", true);
+      if (style == SHOWCASE) g.saveOption("seenShowcase", true);
     }
     voyage = null;
-    boolean landing = (complete || automatic && time >= 33.74) && returnsHome() && style == GALE;
+    showcase = null;
+    boolean landing =
+        (complete || automatic && time >= LENGTH[style] - 2.26) && returnsHome() && feature();
     g.show(automatic || landing ? Game.Page.HOME : Game.Page.GALLERY);
     if (landing) {
       // The final shot already contains the live sky, ship and title. Fade in controls alone.
@@ -106,6 +120,7 @@ final class Opening {
       if (style == DAWN) dawn();
       else if (style == STORM) storm();
       else if (style == GALE) Passage.step(this);
+      else if (style == SHOWCASE) showcase.step(this);
       else log();
     }
   }

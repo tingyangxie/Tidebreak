@@ -18,7 +18,7 @@ final class VisualCheck implements Surface {
   final ArrayList<Rectangle2D> boxes = new ArrayList<>();
   final ArrayList<String> labels = new ArrayList<>();
   int pages, strings, shots;
-  boolean hero, rival;
+  boolean hero, rival, callsign;
   double currentAlpha = 1, layer = 1;
   final ArrayDeque<AffineTransform> stack = new ArrayDeque<>();
   AffineTransform view = new AffineTransform();
@@ -52,9 +52,20 @@ final class VisualCheck implements Surface {
             && box.getMaxX() <= g.w + 1
             && box.getMinY() >= -1
             && box.getMaxY() <= g.h + 1,
-        "Clipped " + text);
-    for (int i = 0; i < boxes.size(); i++)
-      verify(!box.intersects(boxes.get(i)), "Overlapping " + text + " and " + labels.get(i));
+        "Clipped " + text + " at " + g.opening.frame + " " + box);
+    for (int i = 0; i < boxes.size(); i++) {
+      Rectangle2D other = boxes.get(i);
+      // Damage is lettered twice, with a two-unit navy drop shadow in world coordinates.
+      boolean shadow =
+          size == 17
+              && text.contains("−")
+              && labels.get(i).equals(text)
+              && abs(other.getX() - box.getX() - 2 * view.getScaleX()) < .01
+              && abs(other.getY() - box.getY() - 2 * view.getScaleY()) < .01;
+      verify(
+          shadow || !box.intersects(other),
+          "Overlapping " + text + " and " + labels.get(i) + " at " + g.opening.frame);
+    }
     boxes.add(box);
     labels.add(text);
   }
@@ -107,7 +118,8 @@ final class VisualCheck implements Surface {
   public void image(int id, int x, int y, int w, int h, double u, double v, double a, double b) {
     if (currentAlpha * layer > .05) {
       if (id == CLIPPER || id == GUNSHIPS && y < 384) hero = true;
-      if (id == GUNSHIPS && y >= 384) rival = true;
+      if (id == GUNSHIPS && y >= 384 || id == CROSSING && (y < 384 || x == 768)) rival = true;
+      if (id == CALLSIGN) callsign = true;
     }
     verify(
         x >= 0
@@ -125,7 +137,7 @@ final class VisualCheck implements Surface {
     boxes.clear();
     if (page == Game.Page.INTRO) shots++;
     else pages++;
-    hero = rival = false;
+    hero = rival = callsign = false;
     renderer.draw(this);
     verify(currentAlpha == 1 && layer == 1, "Unrestored opacity");
     if (page == Game.Page.INTRO && g.opening.style == Opening.GALE) {
@@ -133,6 +145,17 @@ final class VisualCheck implements Surface {
       if (t > 4.8 && t < 15.3) verify(hero, "Missing blue ship on departure");
       if ((t > 12.1 && t < 15.3) || (t > 22.3 && t < 24.8))
         verify(hero && rival, "Missing duel participant");
+    }
+    if (page == Game.Page.HOME
+        || page == Game.Page.INTRO
+            && g.opening.feature()
+            && g.opening.time > Opening.LENGTH[g.opening.style] - 1) {
+      verify(callsign != g.english, "Localized Chinese pixel title");
+    }
+    if (page == Game.Page.INTRO && g.opening.style == Opening.SHOWCASE) {
+      double t = g.opening.time;
+      if (t > 21.72 && t < 24.9 || t > 36.1 && t < 38.62)
+        verify(hero && rival, "Both flagships in frame");
     }
     verify(stack.isEmpty() && view.isIdentity(), "Unbalanced transforms");
     Layout l = g.layout;
@@ -161,6 +184,11 @@ final class VisualCheck implements Surface {
   }
 
   void run() {
+    for (boolean bold : new boolean[] {true, false})
+      for (char digit = '0'; digit <= '9'; digit++)
+        verify(
+            Math.abs(measure("" + digit, 20, bold) - measure("0", 20, bold)) < .01,
+            "Drifting counter");
     for (Words word : Words.values())
       for (String copy : new String[] {word.en, word.zh})
         for (boolean bold : new boolean[] {true, false})
@@ -185,13 +213,14 @@ final class VisualCheck implements Surface {
           g.opening.start(false);
           int frame = 0;
           while (g.page == Game.Page.INTRO && frame < Opening.LENGTH[style] * Opening.FPS + 1) {
-            if (frame % 17 == 0 || frame + 1 == Opening.LENGTH[style] * Opening.FPS)
-              page(Game.Page.INTRO);
+            if (style == Opening.SHOWCASE && g.calm) g.opening.revealControls();
+            if (frame % (style == Opening.SHOWCASE ? 4 : 17) == 0
+                || frame + 1 == Opening.LENGTH[style] * Opening.FPS) page(Game.Page.INTRO);
             frame++;
             g.tick(Battle.STEP);
           }
           verify(
-              g.page == (style == Opening.GALE ? Game.Page.HOME : Game.Page.GALLERY), "Film end");
+              g.page == (Opening.feature(style) ? Game.Page.HOME : Game.Page.GALLERY), "Film end");
         }
         page(Game.Page.SETTINGS);
         for (int i = 0; i < 3; i++) {

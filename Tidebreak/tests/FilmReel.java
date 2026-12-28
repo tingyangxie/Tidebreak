@@ -30,7 +30,7 @@ public final class FilmReel {
     int fps = args.length > 7 ? Integer.parseInt(args[7]) : 30;
     if (fps != 30 && fps != 60) throw new IllegalArgumentException("Use 30 or 60 fps");
     int steps = Opening.FPS / fps;
-    boolean feature = index == Opening.GALE;
+    boolean feature = Opening.feature(index);
     int duration = Opening.LENGTH[index] + (feature ? 2 : 0);
     if (!java.awt.GraphicsEnvironment.isHeadless())
       throw new IllegalArgumentException("Use headless mode");

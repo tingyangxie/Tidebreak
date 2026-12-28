@@ -30,7 +30,9 @@ interface Surface {
     "broadside",
     "steel",
     "squall",
-    "gale"
+    "gale",
+    "crossing",
+    "callsign"
   };
   int[] MAPS = {1, 2, 3, 11};
   int RELICS = 12,
@@ -48,7 +50,9 @@ interface Surface {
       GUNSHIPS = 24,
       STEEL = 25,
       SQUALL = 26,
-      GALE_ART = 27;
+      GALE_ART = 27,
+      CROSSING = 28,
+      CALLSIGN = 29;
 
   void push(double x, double y, double radians);
 

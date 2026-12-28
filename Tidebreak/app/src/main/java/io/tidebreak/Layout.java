@@ -25,6 +25,7 @@ final class Layout {
     LOG,
     STORM,
     GALE,
+    SHOWCASE,
     PREVIEW,
     AUTOPLAY,
     SCORE,
@@ -61,8 +62,8 @@ final class Layout {
     return action == FX_LEVEL || action == SEA_LEVEL;
   }
 
-  static final Action[] FILM_OPTIONS = {DAWN, LOG, STORM, GALE};
-  static final Action[] FILM_ORDER = {GALE, DAWN, LOG, STORM};
+  static final Action[] FILM_OPTIONS = {DAWN, LOG, STORM, GALE, SHOWCASE};
+  static final Action[] FILM_ORDER = {SHOWCASE, GALE, DAWN, LOG, STORM};
   static final Action[] SEAS = {AREA1, AREA2, AREA3};
   static final double[][] PORTS = {{.196, .60}, {.486, .264}, {.805, .555}};
 
@@ -174,10 +175,14 @@ final class Layout {
         put(SETTINGS, w - 88, 48, 128, BUTTON);
         break;
       case GALLERY:
-        double cardWidth = min(264, 4 * floor((w - 2 * EDGE - 3 * GUTTER) / 16.));
-        double half = cardWidth * 2 + 1.5 * GUTTER;
-        for (int i = 0; i < FILM_ORDER.length; i++)
-          put(FILM_ORDER[i], cx + (i - 1.5) * (cardWidth + GUTTER), cy - 42, cardWidth, 256);
+        double half = min(560, HALF * floor((w - 2 * EDGE) / (2. * HALF)));
+        double cards =
+            HALF * floor((2 * half - 2 * GUTTER - max(296, .34 * 2 * half)) / (2 * HALF));
+        double shorts = 2 * half - 2 * (cards + GUTTER);
+        for (int i = 0; i < 2; i++)
+          put(FILM_ORDER[i], cx - half + cards * .5 + i * (cards + GUTTER), cy - 42, cards, 272);
+        for (int i = 2; i < FILM_ORDER.length; i++)
+          put(FILM_ORDER[i], cx + half - shorts * .5, cy - 42 + (i - 3) * 96, shorts, 80);
         put(PREVIEW, cx + half - 128, cy + 146, 256, BUTTON);
         put(AUTOPLAY, cx - half + 136, cy + 146, 272, BUTTON).enabled = !g.calm;
         put(SCORE, cx - half + 400, cy + 146, 224, BUTTON);
@@ -185,7 +190,9 @@ final class Layout {
         put(LANGUAGE, w - 80, 48, 112, BUTTON);
         break;
       case INTRO:
-        put(SKIP, w - 86, h - 48, 124, BUTTON);
+        if (g.opening.style == Opening.SHOWCASE && g.opening.voyage != null)
+          put(SKIP, 86, 114, 124, BUTTON);
+        else put(SKIP, w - 86, h - 48, 124, BUTTON);
         break;
       case CHART:
         double total = min(w - 2 * EDGE, 1104);

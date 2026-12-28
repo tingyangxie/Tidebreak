@@ -95,34 +95,37 @@ public final class DesktopInput {
         g.english = english;
         g.calm = false;
         g.opening.from = Game.Page.HOME;
-        g.opening.style = Opening.GALE;
-        g.opening.start(false);
-        for (int i = 1; i < Opening.LENGTH[Opening.GALE] * Opening.FPS; i++) g.tick(Battle.STEP);
-        BufferedImage last = draw(d, w, h);
-        g.opening.advance(Battle.STEP);
-        if (g.page != Game.Page.HOME) throw new AssertionError("Menu is not active");
-        BufferedImage live = draw(d, w, h);
-        for (int y = 0; y < h; y++)
-          for (int x = 0; x < w; x++) {
-            if (last.getRGB(x, y) != live.getRGB(x, y))
-              throw new AssertionError("Handoff changed at " + x + "," + y + " for " + w + "x" + h);
-            checked++;
+        for (int style : new int[] {Opening.GALE, Opening.SHOWCASE}) {
+          g.opening.style = style;
+          g.opening.start(false);
+          for (int i = 1; i < Opening.LENGTH[style] * Opening.FPS; i++) g.tick(Battle.STEP);
+          BufferedImage last = draw(d, w, h);
+          g.opening.advance(Battle.STEP);
+          if (g.page != Game.Page.HOME) throw new AssertionError("Menu is not active");
+          BufferedImage live = draw(d, w, h);
+          for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+              if (last.getRGB(x, y) != live.getRGB(x, y))
+                throw new AssertionError(
+                    "Handoff changed at " + x + "," + y + " for " + w + "x" + h);
+              checked++;
+            }
+          for (int i = 0; i < 7; i++) g.tick(.1);
+          BufferedImage after = draw(d, w, h);
+          g.layout.arrange();
+          Layout.Slot sail = g.layout.get(Layout.Action.SAIL);
+          int bx = (int) sail.x, by = (int) sail.y;
+          int changes = 0;
+          for (int x = bx - 135; x <= bx + 135; x++) {
+            if (live.getRGB(x, by + 15) != after.getRGB(x, by + 15)) changes++;
           }
-        for (int i = 0; i < 7; i++) g.tick(.1);
-        BufferedImage after = draw(d, w, h);
-        g.layout.arrange();
-        Layout.Slot sail = g.layout.get(Layout.Action.SAIL);
-        int bx = (int) sail.x, by = (int) sail.y;
-        int changes = 0;
-        for (int x = bx - 135; x <= bx + 135; x++) {
-          if (live.getRGB(x, by + 15) != after.getRGB(x, by + 15)) changes++;
+          if (changes < 220) throw new AssertionError("No live controls");
+          pointer(d, MouseEvent.MOUSE_PRESSED, bx, by, MouseEvent.BUTTON1);
+          pointer(d, MouseEvent.MOUSE_RELEASED, bx, by, MouseEvent.BUTTON1);
+          if (g.page != Game.Page.CHART && g.page != Game.Page.GUIDE)
+            throw new AssertionError("Start was not clickable after the credits");
+          g.show(Game.Page.HOME);
         }
-        if (changes < 220) throw new AssertionError("No live controls");
-        pointer(d, MouseEvent.MOUSE_PRESSED, bx, by, MouseEvent.BUTTON1);
-        pointer(d, MouseEvent.MOUSE_RELEASED, bx, by, MouseEvent.BUTTON1);
-        if (g.page != Game.Page.CHART && g.page != Game.Page.GUIDE)
-          throw new AssertionError("Start was not clickable after the credits");
-        g.show(Game.Page.HOME);
       }
     }
     d.renderer.insets(0, 0, 0, 0);
@@ -133,15 +136,17 @@ public final class DesktopInput {
     for (Layout.Action id : Layout.FILM_OPTIONS) {
       Layout.Slot card = g.layout.get(id);
       int count = 0;
-      for (int y = (int) card.y + 46; y < (int) card.y + 81; y++) {
-        for (int x = (int) card.x - 77; x < (int) card.x + 77; x++) {
+      int row = (int) card.y + (card.h > 100 ? 72 : -14);
+      int col = (int) card.x + (card.h > 100 ? 0 : 56);
+      for (int y = row - 16; y < row + 16; y++) {
+        for (int x = col - 77; x < col + 77; x++) {
           if ((gallery.getRGB(x, y) >> 16 & 255) > 176) count++;
         }
       }
       if (count < 84) throw new AssertionError("Cropped film card " + id);
     }
     System.out.println(
-        checked + " identical pixels over 8 landings, all live buttons and film cards visible.");
+        checked + " identical pixels over 16 landings, all live buttons and film cards visible.");
   }
 
   static void run() throws Exception {

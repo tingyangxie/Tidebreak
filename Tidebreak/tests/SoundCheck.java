@@ -51,11 +51,12 @@ final class SoundCheck {
     return render(mix, 180);
   }
 
-  static long take(long seed, boolean previouslyPlayed) throws Exception {
+  static long take(int style, long seed, boolean previouslyPlayed) throws Exception {
     Soundscape mixer = load(seed);
     Game g = new Game(new Regression.Memory(), mixer);
     g.seaVolume = 0;
     g.opening.music = false;
+    g.opening.style = style;
     mixer.scene(g);
     if (previouslyPlayed) {
       mixer.play(BROADSIDE);
@@ -66,7 +67,7 @@ final class SoundCheck {
     g.opening.start(false);
     short[] block = new short[Soundscape.BLOCK * 2];
     Readout recording = new Readout();
-    for (int i = 0; i < Opening.LENGTH[Opening.GALE] * 100; i++) {
+    for (int i = 0; i < Opening.LENGTH[style] * 100; i++) {
       g.tick(.01);
       mixer.render(block);
       recording.add(block);
@@ -77,12 +78,15 @@ final class SoundCheck {
   }
 
   static void passage() throws Exception {
-    check(take(41, false) == take(20, true), "Opening cues changed with gameplay sound history");
+    for (int style : new int[] {Opening.GALE, Opening.SHOWCASE})
+      check(
+          take(style, 41, false) == take(style, 20, true),
+          "Opening cues changed with gameplay sound history");
     Soundscape mixer = load(168);
     Game g = new Game(new Regression.Memory(), mixer);
     g.opening.boot();
-    check(g.opening.style == Opening.GALE, "New captain's feature");
-    int seconds = Opening.LENGTH[Opening.GALE];
+    check(g.opening.style == Opening.SHOWCASE, "New captain's feature");
+    int seconds = Opening.LENGTH[g.opening.style];
     short[] pcm = new short[Soundscape.BLOCK * 2];
     Readout total = new Readout(),
         end = new Readout(),
@@ -121,6 +125,24 @@ final class SoundCheck {
     mixer.close();
   }
 
+  static long openingWithStall(boolean stall) throws Exception {
+    Soundscape m = load(35);
+    Game g = new Game(new Regression.Memory(), m);
+    g.fxVolume = g.seaVolume = 0;
+    g.opening.boot();
+    short[] block = new short[Soundscape.BLOCK * 2];
+    Readout meter = new Readout();
+    for (int i = 0; i < 150; i++) {
+      if (!stall || i < 50 || i >= 84) g.tick(stall && i == 84 ? .35 : .01);
+      m.render(block);
+      meter.add(block);
+    }
+    check(g.opening.frame == 90, "Frame clock recovers a 350 ms draw gap");
+    check(meter.peak > 500, "Music is audible through a slow draw");
+    m.close();
+    return meter.hash;
+  }
+
   static void score() throws Exception {
     Soundscape m = load(15);
     Game g = new Game(new Regression.Memory(), m);
@@ -157,6 +179,9 @@ final class SoundCheck {
 
   public static void main(String[] args) throws Exception {
     score();
+    check(
+        openingWithStall(false) == openingWithStall(true),
+        "Display hiccups must not repeat or skip samples in the score");
     passage();
     Readout west = shot(-265, 0), east = shot(265, 0), near = shot(0, 0), far = shot(0, 600);
     check(west.left > 3 * west.right && east.right > 3 * east.left, "audible bearing");

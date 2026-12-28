@@ -106,7 +106,7 @@ final class Broadside {
     }
   }
 
-  private void puff(double x, double y, double radius, double opacity, boolean smoke) {
+  void puff(double x, double y, double radius, double opacity, boolean smoke) {
     if (opacity <= .004 || radius <= 0) return;
     c.s.alpha(min(1, opacity));
     c.s.image(

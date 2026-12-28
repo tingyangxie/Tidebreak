@@ -46,3 +46,6 @@ if len(sys.argv) > 2:
           ((.20, 1.43, 12), (3.15, 2.26, 3), (6.31, 1.21, 4), (8.85, 1.59, 4)))
     # Broadside, open water echo, deep concussion under the plume.
     foley(folder / 'guns', 'guns', ((.63, 2.76, 1), (4.02, 3.17, 9), (8.44, 1.97, 2)))
+
+if len(sys.argv) > 3:
+    prepare(Path(sys.argv[3]) / "score", 4, 56)

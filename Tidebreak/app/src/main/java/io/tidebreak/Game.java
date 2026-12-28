@@ -126,8 +126,12 @@ final class Game {
   }
 
   void start(int index) {
+    start(index, new java.util.Random());
+  }
+
+  void start(int index, java.util.Random seed) {
     chapter = index;
-    battle = new Battle(index, events);
+    battle = new Battle(index, events, seed);
     if (night()) {
       battle.dive.avoidRepeat(previousLayout, battle.dispersion);
       previousLayout = battle.dive.layout;
@@ -175,7 +179,9 @@ final class Game {
   }
 
   void tick(double seconds) {
-    seconds = min(.1, max(0, seconds));
+    // Briefly late draws should catch up to the soundtrack. In interactive play, keep the
+    // shorter limit so a delayed touch cannot cost the player a shot or an evasive turn.
+    seconds = min(page == Page.INTRO ? .5 : .1, max(0, seconds));
     clock += seconds;
     if (page == Page.INTRO) opening.advance(seconds);
     audio.scene(this);
@@ -284,6 +290,7 @@ final class Game {
       case LOG:
       case STORM:
       case GALE:
+      case SHOWCASE:
         opening.choose(id.ordinal() - Layout.Action.DAWN.ordinal());
         break;
       case SCORE:

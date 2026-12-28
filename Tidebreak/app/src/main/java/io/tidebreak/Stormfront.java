@@ -82,11 +82,14 @@ final class Stormfront {
       c.s.pop();
     }
     c.s.push(x, y, angle);
+    boolean flagship = enemy && c.o.style == Opening.SHOWCASE && c.g.page == Game.Page.INTRO;
     if (damage > 0) {
-      c.s.image(GALE_ART, 704, 0, 248, 192, -124 * size, -177 * size, 248 * size, 192 * size);
+      int sheet = flagship ? CROSSING : GALE_ART;
+      int dx = flagship ? 768 : 704, dy = flagship ? 384 : 0;
+      c.s.image(sheet, dx, dy, 248, 192, -124 * size, -177 * size, 248 * size, 192 * size);
       double fall = ease(damage, .04, 1.42);
       c.s.push((16 + 12 * fall) * size, (-109 + 78 * fall * fall) * size, 1.75 * fall);
-      c.s.image(GALE_ART, 704, 192, 248, 69, -140 * size, -68 * size, 248 * size, 69 * size);
+      c.s.image(sheet, dx, dy + 192, 248, 69, -140 * size, -68 * size, 248 * size, 69 * size);
       c.s.pop();
     } else {
       if (night < 1) {
@@ -107,9 +110,9 @@ final class Stormfront {
       }
       if (night > 0)
         c.s.image(
-            GUNSHIPS,
+            flagship ? CROSSING : GUNSHIPS,
             k % 4 * 248,
-            k / 4 * 192 + (enemy ? 384 : 0),
+            k / 4 * 192 + (enemy && !flagship ? 384 : 0),
             248,
             192,
             -124 * size,
@@ -333,8 +336,9 @@ final class Stormfront {
       c.s.image(STEEL, 0, 0, 214, 46, c.cx - len / 2, h * .405 - len * .1075, len, len * .215);
       c.s.alpha(1);
       double z = ease(time, 10.52, 10.94);
-      String name = c.g.t(c.g.english ? Words.STORM_SUB : Words.TITLE);
-      r.label(name, c.cx, h * .405 + len * .156, c.g.english ? 22 : 30, tint(0xc7f6ff, z));
+      if (c.g.english)
+        r.label(c.g.t(Words.STORM_SUB), c.cx, h * .405 + len * .156, 22, tint(0xc7f6ff, z));
+      else r.callsign(c.cx, h * .405 + len * .156, 200, 0, z);
       rain(t, .51);
       for (int j = 0; j < 54; j++) {
         double p = (j * .8757 + t * .29) % 1;

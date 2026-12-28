@@ -187,7 +187,7 @@ final class Gale {
     }
   }
 
-  private void departure(double t, double a) {
+  void departure(double t, double a) {
     double w = c.w, h = c.h;
     double horizon = light(t, a);
     double wind = wind(t), rain = rain(t);
@@ -266,7 +266,7 @@ final class Gale {
   }
 
   // No independent title card. Finish on the same clock, composition and wordmark as HOME.
-  private void home(double t) {
+  void home(double t) {
     boolean gentle = c.calm;
     double w = c.w, h = c.h;
     double a = gentle ? 0 : r.t;
@@ -316,7 +316,7 @@ final class Gale {
     c.s.push(r.safeX, r.safeY, 0);
     if (title < 1) {
       double x = c.g.layout.homeX;
-      double width = min(c.g.w * .45, 452) + 36;
+      double width = r.menus.logoWidth() + 36;
       double left = x - width * .5;
       c.s.push(0, 0, 0);
       if (!gentle) c.s.clip(left, 0, width * title, h);
@@ -326,8 +326,8 @@ final class Gale {
       c.s.pop();
       if (!gentle) {
         double light = sin(PI * title);
-        c.star(left + width * title, c.g.layout.cy - 90, light * 1.18, 0xffef9e);
-        c.glow(left + width * title, c.g.layout.cy - 90, 86, light * .75);
+        c.star(left + width * title, c.g.layout.cy - 138, light * 1.18, 0xffef9e);
+        c.glow(left + width * title, c.g.layout.cy - 138, 86, light * .75);
       }
     } else r.menus.homeTitle();
     c.s.pop();

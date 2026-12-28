@@ -24,7 +24,11 @@ final class Passage {
 
   static void step(Opening o) {
     o.duel(o.frame - OVERHEAD, DECK - OVERHEAD);
-    switch (o.frame) {
+    cue(o, o.frame);
+  }
+
+  static void cue(Opening o, int frame) {
+    switch (frame) {
       case 22:
         o.cue(GULL, -127, 60);
         break;

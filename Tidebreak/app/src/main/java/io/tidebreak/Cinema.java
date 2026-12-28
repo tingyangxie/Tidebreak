@@ -15,6 +15,7 @@ final class Cinema {
   final Logbook chart;
   final Stormfront storm;
   final Gale gale;
+  final ShowcaseCamera showcase;
   Surface s;
   double w, h, cx, cy;
   boolean calm;
@@ -27,6 +28,7 @@ final class Cinema {
     chart = new Logbook(this);
     storm = new Stormfront(this);
     gale = new Gale(this);
+    showcase = new ShowcaseCamera(this);
   }
 
   static double ease(double t, double start, double end) {
@@ -61,15 +63,17 @@ final class Cinema {
     if (style == DAWN) first.poster(t);
     else if (style == LOG) chart.poster(t);
     else if (style == STORM) storm.poster(t);
+    else if (style == SHOWCASE) showcase.poster(t);
     else gale.poster(t);
     s.alpha(1);
     s.pop();
   }
 
   void skip() {
-    boolean fade = o.style == GALE && !g.calm && g.focus != Layout.Action.SKIP;
+    boolean fade = o.feature() && !g.calm && g.focus != Layout.Action.SKIP;
     double opacity = fade ? 1 - ease(o.time, o.controlsUntil, o.controlsUntil + .61) : 1;
-    if (o.style == GALE && o.returnsHome()) opacity *= 1 - ease(o.time, 32.17, 33.02);
+    if (o.feature() && o.returnsHome())
+      opacity *= 1 - ease(o.time, LENGTH[o.style] - 3.83, LENGTH[o.style] - 2.98);
     if (opacity <= .001) return;
     s.opacity(opacity);
     Layout.Slot skip = g.layout.get(Layout.Action.SKIP);
@@ -88,14 +92,16 @@ final class Cinema {
     if (o.style == DAWN) first.draw(t);
     else if (o.style == LOG) chart.draw(t);
     else if (o.style == STORM) storm.draw(t);
+    else if (o.style == SHOWCASE) showcase.draw(t);
     else gale.draw(t);
     s.alpha(1);
     double bars = min(h * .098, max(22, (h - w / 2.08) / 2));
+    if (o.style == SHOWCASE) bars *= showcase.bars(t);
     if (o.style == GALE) bars *= 1 - ease(t, 30.3, 33.2);
     r.box(0, 0, w, bars, 0xff020912);
     r.box(0, h - bars, w, bars, 0xff020912);
     double fade = 1 - ease(t, 0, .51) * ease(t, LENGTH[o.style], LENGTH[o.style] - .61);
-    if (o.style == GALE && o.returnsHome()) fade = 1 - ease(t, 0, .68);
+    if (o.feature() && o.returnsHome()) fade = 1 - ease(t, 0, .68);
     if (fade > 0) r.box(0, 0, w, h, tint(0x020912, fade));
   }
 
@@ -172,7 +178,7 @@ final class Cinema {
     s.pop();
     double l = ease(t, at + .46, at + 1.03);
     if (g.english) r.label(g.t(line), x, y + size * .147, 20, tint(ink, l));
-    else r.label(g.t(Words.TITLE), x, y + size * .158, 30, tint(ink, l));
+    else r.callsign(x, y + size * .165, 180, 1, l);
     if (!calm) star(x - size * .5 + cut, y - size * .04, .96 * sin(visible * PI), 0xffec96);
   }
 

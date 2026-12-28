@@ -47,7 +47,7 @@ final class Soundscape implements Battle.Audio {
   private final short[][] scores = new short[Opening.LENGTH.length][];
   private int scoreIndex = -1, scoreSample, scoreClock;
   private float scoreLevel;
-  private boolean scorePlaying;
+  private boolean scorePlaying, freshScoreClock;
   private final Voice[] voices = new Voice[14];
   private final Voice[] beds = new Voice[8];
   private final float[] levels = new float[beds.length];
@@ -125,7 +125,7 @@ final class Soundscape implements Battle.Audio {
       throw new IOException("Invalid PCM header");
     int n = 0;
     for (int i = 43; i >= 40; i--) n = n * 256 + (header[i] & 255);
-    if (n < 8 || n > channels * 2_000_000) throw new IOException("Invalid sample size");
+    if (n < 8 || n > channels * 3_000_000) throw new IOException("Invalid sample size");
     byte[] raw = new byte[n];
     d.readFully(raw);
     short[] samples = new short[n / 2];
@@ -189,10 +189,16 @@ final class Soundscape implements Battle.Audio {
     Voice prop = propVoices[index < Passage.WINGS ? 0 : index];
     boolean shot = index == Passage.SHOT;
     boolean bird = index == Passage.WINGS;
-    boolean outbound = shot && feature != null && feature.frame > Passage.DECK;
+    boolean outbound =
+        shot
+            && feature != null
+            && feature.frame > (feature.style == Opening.SHOWCASE ? Showcase.DECK : Passage.DECK);
     prop.set(
         props[index],
-        index == Passage.CANVAS && feature != null && feature.frame > Passage.OVERHEAD
+        index == Passage.CANVAS
+                && feature != null
+                && feature.frame
+                    > (feature.style == Opening.SHOWCASE ? Showcase.STORM : Passage.OVERHEAD)
             ? .83f
             : PROP_GAIN[index],
         shot || bird ? 0 : PROP_PAN[index],
@@ -238,6 +244,11 @@ final class Soundscape implements Battle.Audio {
     previous[id] = choice;
     double pan = Battle.clamp(dx / 342, -.85, .85);
     double gain = LEVELS[id] * (.89 + take.nextDouble() * .17) / (1 + pow(distance / 438, 1.65));
+    if (feature != null && feature.style == Opening.SHOWCASE) {
+      // Keep short status chimes behind the sustained woodwinds.
+      if (id == WIN) gain *= .58;
+      if (id == WINCH || id == ABOARD) gain *= .82;
+    }
     double pitch = .944 + .104 * take.nextDouble();
     double clarity = 1 / (1 + distance / 208);
     v.set(tracks[id][choice], (float) gain, (float) pan, (float) clarity, (float) pitch);
@@ -254,7 +265,7 @@ final class Soundscape implements Battle.Audio {
       for (Voice v : voices) v.samples = null;
       Arrays.fill(next, 0);
     }
-    feature = film && g.opening.style == Opening.GALE ? g.opening : null;
+    feature = film && g.opening.feature() ? g.opening : null;
     if (film && page != Game.Page.INTRO) {
       if (feature != null) {
         featureVariation.setSeed(35897);
@@ -272,7 +283,10 @@ final class Soundscape implements Battle.Audio {
       scoreLevel = 0;
     }
     scorePlaying = film && g.opening.music;
-    if (film) scoreClock = (int) (g.opening.time * RATE);
+    if (film) {
+      scoreClock = (int) (g.opening.time * RATE);
+      freshScoreClock = true;
+    }
     enabled = g.sound;
     effectsGain = g.fxVolume / 5f;
     if (film)
@@ -281,7 +295,9 @@ final class Soundscape implements Battle.Audio {
               ? .77f
               : g.opening.style == Opening.LOG
                   ? .36f
-                  : g.opening.style == Opening.GALE ? .72f : .59f;
+                  : g.opening.style == Opening.SHOWCASE
+                      ? .68f
+                      : g.opening.style == Opening.GALE ? .72f : .59f;
     wavesGain = g.seaVolume / 5f;
     page = g.page;
     Battle b = g.battle;
@@ -290,7 +306,17 @@ final class Soundscape implements Battle.Audio {
     double rain = inGame ? b.rainfall() : 0;
     double f = inGame ? 1 : g.page == Game.Page.HOME ? .53 : g.page == Game.Page.PAUSED ? 0 : .23;
     double wind = rain;
-    if (film && g.opening.style == Opening.GALE) {
+    boolean replay = film && g.opening.style == Opening.SHOWCASE;
+    if (replay) {
+      double t = g.opening.time;
+      b = g.opening.voyage;
+      wind = Showcase.wind(t);
+      rain = Showcase.rain(t);
+      night = b != null && b.dive != null;
+      double underway = Cinema.ease(t, 1, 5) * (1 - Cinema.ease(t, 48, 52));
+      speed = b == null ? underway * (.25 + .36 * wind) : min(.91, b.player.travelSpeed() / 136);
+      f = .53 + .13 * underway + .14 * wind;
+    } else if (film && g.opening.style == Opening.GALE) {
       double t = g.opening.time;
       wind = Passage.wind(t);
       rain = Passage.rain(t);
@@ -311,7 +337,7 @@ final class Soundscape implements Battle.Audio {
     }
     levels[0] = levels[1] = (float) (f * (night ? .104 : .133));
     // Waves raise the wash on the approaching side, even before crossing the keel.
-    if (inGame && b.swell.active()) {
+    if ((inGame || replay && b != null) && b.swell.active()) {
       double d = b.swell.distance(b.player.x, b.player.y);
       double side = Battle.clamp(-b.swell.nx * d / 120, -1, 1);
       double surf = .114 * exp(-d * d / 36400.);
@@ -358,13 +384,19 @@ final class Soundscape implements Battle.Audio {
                   - .16 * Cinema.ease(t, 17.1, 21.4)
                   + .45 * Cinema.ease(t, 25.58, 27.6));
     }
+    if (scorePlaying && scoreIndex == Opening.SHOWCASE)
+      target = (float) Showcase.score(scoreClock / (double) RATE);
     if (target == 0 && scoreLevel < .0001f) {
       scoreIndex = -1;
       return;
     }
     short[] data = scores[scoreIndex];
     int old = scoreSample;
-    if (scorePlaying && abs(scoreClock - old) > RATE * .14) scoreSample = scoreClock;
+    // A slow render can leave several mixer blocks with the same timestamp. Never rewind
+    // to a stale frame while the display is catching up.
+    if (scorePlaying && freshScoreClock && abs(scoreClock - old) > RATE * .14)
+      scoreSample = scoreClock;
+    freshScoreClock = false;
     boolean seek = old != scoreSample;
     for (int i = 0; i < BLOCK; i++, scoreSample++, old++) {
       scoreLevel += (target - scoreLevel) * .004f;

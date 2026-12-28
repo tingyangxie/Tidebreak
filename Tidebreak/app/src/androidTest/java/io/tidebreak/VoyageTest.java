@@ -20,7 +20,7 @@ public class VoyageTest extends Instrumentation {
   long downTime;
   int w, h;
   float scale;
-  boolean capture, english, tour, openings, arrival;
+  boolean capture, english, tour, openings, arrival, gameplay;
   Tap audio;
   long origin;
 
@@ -29,7 +29,8 @@ public class VoyageTest extends Instrumentation {
     final Soundscape.Device downstream;
     BufferedOutputStream stream;
     final byte[] bytes = new byte[Soundscape.BLOCK * 4];
-    long frames;
+    long frames, firstSample;
+    final StringBuilder clock = new StringBuilder();
 
     Tap(Soundscape.Device downstream, File dir, boolean capture) throws IOException {
       this.downstream = downstream;
@@ -41,7 +42,13 @@ public class VoyageTest extends Instrumentation {
 
     public void write(short[] samples) throws IOException {
       synchronized (this) {
+        if (frames == 0) firstSample = SystemClock.elapsedRealtimeNanos();
         if (stream != null) {
+          // Every half-second, note device time for aligning screenrecord after audio stalls.
+          if (frames % (Soundscape.RATE / 2) == 0) {
+            if (frames > 0) clock.append(',');
+            clock.append((SystemClock.elapsedRealtimeNanos() - firstSample) / 1000000);
+          }
           for (int i = 0; i < samples.length; ++i) {
             bytes[i * 2] = (byte) samples[i];
             bytes[i * 2 + 1] = (byte) (samples[i] >> 8);
@@ -71,6 +78,10 @@ public class VoyageTest extends Instrumentation {
     board.mixer.device = audio.downstream;
     audio.close();
     result.putLong("frames", audio.frames);
+    if (capture) {
+      result.putLong("pcmStartNs", audio.firstSample);
+      result.putString("pcmHalfSecondsMs", audio.clock.toString());
+    }
     result.putLong("elapsed", SystemClock.elapsedRealtime() - origin);
     audio = null;
   }
@@ -81,6 +92,7 @@ public class VoyageTest extends Instrumentation {
     capture = args != null && "yes".equals(args.getString("capture"));
     english = args != null && "yes".equals(args.getString("english"));
     tour = args != null && "yes".equals(args.getString("tour"));
+    gameplay = args != null && "yes".equals(args.getString("gameplay"));
     arrival = args != null && "yes".equals(args.getString("arrival"));
     openings = args != null && "yes".equals(args.getString("openings"));
     start();
@@ -110,7 +122,7 @@ public class VoyageTest extends Instrumentation {
       board.mixer.device = audio;
       if (game.page == Game.Page.INTRO) {
         if (openings || arrival) {
-          if (arrival && game.opening.style != Opening.GALE)
+          if (arrival && game.opening.style != Opening.SHOWCASE)
             throw new AssertionError("Feature was not the default");
           watch(Game.Page.HOME, 0);
           sleep(1350);
@@ -127,7 +139,7 @@ public class VoyageTest extends Instrumentation {
           if (game.opening.style != i) throw new AssertionError("Selection");
           tap(PREVIEW);
           expect(Game.Page.INTRO);
-          if (i == Opening.GALE) {
+          if (Opening.feature(i)) {
             watch(Game.Page.HOME, i + 1);
             sleep(680);
             tap(FILMS);
@@ -178,6 +190,20 @@ public class VoyageTest extends Instrumentation {
         tap(LANGUAGE);
         sleep(940);
       }
+      if (gameplay) {
+        sleep(2500);
+        tap(LANGUAGE);
+        sleep(1300);
+        tap(LANGUAGE);
+        sleep(900);
+        tap(SETTINGS);
+        sleep(1800);
+        tap(FILMS);
+        sleep(1700);
+        tap(BACK);
+        tap(CLOSE);
+        sleep(610);
+      }
       if (game.english != english) throw new AssertionError("Language toggle");
       tap(SAIL);
       if (game.page == Game.Page.CHART) {
@@ -185,7 +211,7 @@ public class VoyageTest extends Instrumentation {
       }
       for (int i = 0; i < Game.LESSONS; i++) {
         expect(Game.Page.GUIDE);
-        sleep(1100);
+        sleep(gameplay ? 2750 : 1100);
         tap(NEXT);
       }
       if (game.page == Game.Page.CHART) {
@@ -194,6 +220,7 @@ public class VoyageTest extends Instrumentation {
       }
       for (int i = 0; i < 3; i++) {
         expect(Game.Page.PLAY);
+        if (gameplay) result.putLong("start" + i, SystemClock.elapsedRealtime() - origin);
         if (i == 0) {
           sleep(900);
           tap(PAUSE);
@@ -233,14 +260,14 @@ public class VoyageTest extends Instrumentation {
                 + game.battle.salvos
                 + ", hits "
                 + game.battle.hits);
-        sleep(950);
+        sleep(gameplay ? 2100 : 950);
         tap(PRIMARY);
       }
       expect(Game.Page.HOME);
       tap(SAIL);
       expect(Game.Page.CHART);
       sleep(900);
-      if (tour) {
+      if (tour || gameplay) {
         tap(AREA2);
         sleep(1120);
         tap(AREA1);
@@ -253,17 +280,18 @@ public class VoyageTest extends Instrumentation {
       expect(Game.Page.HOME);
       tap(NIGHT);
       expect(Game.Page.GUIDE);
-      sleep(1000);
+      sleep(gameplay ? 2400 : 1000);
       tap(NEXT);
       expect(Game.Page.PLAY);
+      if (gameplay) result.putLong("start3", SystemClock.elapsedRealtime() - origin);
       sailNight();
       expect(Game.Page.WON);
       result.putInt("relics", game.battle.dive.collected);
       result.putInt("expeditions", game.dives);
-      sleep(1200);
+      sleep(gameplay ? 1950 : 1200);
       tap(SECONDARY);
       expect(Game.Page.HOME);
-      sleep(650);
+      sleep(gameplay ? 2300 : 650);
       stopTap();
       if (board.mixer.failure != null) throw board.mixer.failure;
       if (abs(result.getLong("frames") * 1000. / Soundscape.RATE / result.getLong("elapsed") - 1)
@@ -379,6 +407,13 @@ public class VoyageTest extends Instrumentation {
             if (b.mission == Mission.RESCUE) {
               Battle.Body target = b.boats.isEmpty() ? b.harbor : b.boats.get(0);
               a = b.player.bearing(target);
+              if (gameplay
+                  && b.dashCd <= 0
+                  && b.player.range(target) > 230
+                  && abs(Battle.wrap(a - b.player.angle)) < .26) {
+                send(MotionEvent.ACTION_POINTER_DOWN | 256, stick[0], stick[1], w - 243, h - 72);
+                send(MotionEvent.ACTION_POINTER_UP | 256, stick[0], stick[1], w - 243, h - 72);
+              }
             } else {
               double d = b.player.range(n);
               a = b.player.bearing(n) - (d > 315 ? .55 : d < 135 ? 1.92 : 1.48);

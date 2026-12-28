@@ -343,9 +343,13 @@ public final class Squall {
   // Separate the topmast along the broken spar, so its rotation has a physical pivot.
   static void wreck() throws Exception {
     BufferedImage ship = ImageIO.read(new File(ASSETS + "broadside.png"));
+    wreck(ship, 384, sea, 704, 0);
+  }
+
+  static void wreck(BufferedImage ship, int sourceY, BufferedImage dest, int dx, int dy) {
     for (int y = 0; y < 192; y++)
       for (int x = 0; x < 248; x++) {
-        int c = ship.getRGB(x, 384 + y);
+        int c = ship.getRGB(x, sourceY + y);
         if (c >>> 24 == 0) continue;
         boolean mast = y < 69 && x > 79 && x < 181;
         if (y < 54 && (x < 80 || x >= 181) && y < 41) continue;
@@ -356,7 +360,7 @@ public final class Squall {
         int burnt = mix(c, 0x0b1023, .32 + .42 * noise(.05 * x, y * .03));
         if (charred < 24) burnt = 0xff9534;
         else if (charred < 33) burnt = mix(burnt, 0xa33724, .62);
-        sea.setRGB(x + 704, y + (mast ? 192 : 0), 0xff000000 | burnt);
+        dest.setRGB(x + dx, dy + y + (mast ? 192 : 0), 0xff000000 | burnt);
       }
   }
 
