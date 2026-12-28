@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>浪间齐射 · Tidebreak | 游戏与通关指南</title>
+<link rel="icon" href="Tidebreak/art/tidebreak-icon.png">
+<style>
+:root{color-scheme:dark;--sea:#081824;--ink:#f2f7f5;--dim:#aec5cc;--gold:#ffd383;--aqua:#76e2d2;--rule:#274354}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.7 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main,header,footer{width:min(1170px,92%);margin:auto}
+header,nav,footer,.row,.brand{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding:20px 0;border-bottom:1px solid var(--rule)}
+.brand{gap:12px;font:bold 18px/1.3 monospace;letter-spacing:2px}
+.brand img{width:48px;border-radius:11px;image-rendering:pixelated}
+a{color:var(--aqua);text-decoration:none}a:hover{text-decoration:underline}
+#lang{color:var(--aqua);border:1px solid var(--rule);border-radius:4px;background:#102837;padding:4px 8px;font:600 14px system-ui}nav a{font-size:14px;font-weight:650;color:var(--ink)}
+a:focus-visible,button:focus-visible,video:focus-visible{outline:3px solid white;outline-offset:4px}
+.gold{color:#152235;background:var(--gold);padding:10px 18px;border-radius:5px;box-shadow:0 3px #97602e}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4vw,50px);letter-spacing:.06em;line-height:1.25}h2{font-size:26px}h3{font-size:19px}
+.intro{padding:32px 0 25px}.intro p{margin-top:10px}
+p,td,small,footer{color:var(--dim)}
+.eyebrow,time,.num{font:bold 13px/1.5 ui-monospace,monospace;letter-spacing:1.5px;color:var(--gold)}
+.eyebrow{display:block;margin-bottom:6px}
+.viewer,.pair{display:grid;grid-template-columns:2.55fr 1fr;gap:26px}
+video{width:100%;aspect-ratio:1424/720;display:block;object-fit:contain;background:#020811;border-radius:6px}
+.caption{margin-top:12px;font-size:14px;gap:6px}
+select{background:#102837;color:var(--ink);border:1px solid var(--rule);font:inherit;padding:3px 5px}button{cursor:pointer;font:inherit;color:inherit}
+.chapters{display:grid;gap:5px}
+.chapters button{display:flex;align-items:center;gap:15px;text-align:left;padding:9px 14px;border:0;border-left:3px solid transparent;background:#102837;border-radius:3px;font-size:15px}
+.chapters button:hover{background:#193d50}
+.chapters button[aria-current=true]{background:#154349;border-color:var(--aqua);color:white}
+.chapters button[aria-current=true] time{color:var(--aqua)}
+section{border-top:1px solid var(--rule);padding:32px 0;margin-top:30px}
+section+section{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:22px 0}
+.grid img{width:100%;border-radius:5px;display:block;margin-bottom:12px}
+.grid h3,.pair h3{margin:7px 0}.grid p,.pair p{font-size:15px}
+.num{margin-right:9px}
+.pair{grid-template-columns:1fr 1fr;gap:40px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 16px;text-align:left}
+th,td{border-bottom:1px solid var(--rule);padding:9px 5px}th{white-space:nowrap}
+code{color:var(--gold);overflow-wrap:anywhere}
+aside{background:#102837;padding:20px;border-radius:6px}
+aside p+p{margin-top:12px}
+footer{padding:22px 0;border-top:1px solid var(--rule);font-size:14px}
+@media(max-width:900px){.viewer,.pair{grid-template-columns:1fr;gap:20px}.chapters{grid-template-columns:1fr 1fr}.grid{gap:14px}nav{gap:13px}.intro{padding:22px 0}}
+@media(max-width:640px){.grid{grid-template-columns:1fr;gap:24px}.chapters button{padding:9px 6px;gap:7px;font-size:13px}time{font-size:12px;letter-spacing:0}header{gap:12px}nav{width:100%;gap:8px}.gold{padding:8px 10px}nav a{font-size:13px}body{font-size:15px}.row{gap:8px}td,th{font-size:14px}h2{font-size:22px}section{padding:23px 0}.brand img{width:38px}}
+@media(max-width:360px){.chapters{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><img src="Tidebreak/art/tidebreak-icon.png" alt="">TIDEBREAK <small>V8</small><button type="button" id="lang">EN</button></div>
+<nav><a href="#play">操作说明</a><a href="Tidebreak/">源码目录</a><a href="Tidebreak-v8.jar" download>桌面 JAR</a><a class="gold" href="Tidebreak-v8.apk" download>Android APK ↓</a></nav>
+</header>
+<main>
+<div class="intro row"><div><span class="eyebrow">JAVA &nbsp; / &nbsp; ANDROID &nbsp; / &nbsp; 选题 03</span><h1>浪间齐射</h1><p>驾船击沉巡逻艇，拖带两艘救生艇返港，再迎战紫帆旗舰。</p></div><a href="Tidebreak-v8-Trailer.mp4" target="_blank" rel="noopener">▶　独立动画《四海航迹》 · 00:36</a></div>
+<div class="viewer">
+<div>
+<video controls preload="metadata" playsinline poster="docs/media/title.jpg" aria-label="安卓三关通关与夜航演示" src="Tidebreak-v8-Walkthrough.mp4"></video>
+<div class="row caption"><strong>三关通关录像 · 02:00</strong><label>字幕 <select id="sub" aria-label="字幕"><option value="">关</option><option value="zh-Hant">繁體中文</option><option value="en">English</option></select></label><a href="Tidebreak-v8-Walkthrough.mp4">单独打开视频 ↗</a></div>
+<p class="caption">在 Android 15 模拟器连续录制，独立测试程序模拟触控，声音取自游戏内部混音。提交的 APK 由玩家手动操控。</p>
+</div>
+<div class="chapters" aria-label="点击跳转录像章节">
+<button type="button" data-time="0"><time>00:00</time>港口与设置</button>
+<button type="button" data-time="10.5"><time>00:10</time>操作教程</button>
+<button type="button" data-time="22.5"><time>00:22</time>珊瑚浅湾</button>
+<button type="button" data-time="37.6"><time>00:37</time>暮色海峡</button>
+<button type="button" data-time="64.1"><time>01:04</time>风暴之眼</button>
+<button type="button" data-time="83"><time>01:23</time>通关 · 9/9</button>
+<button type="button" data-time="85.5"><time>01:25</time>海图与记录</button>
+<button type="button" data-time="91"><time>01:31</time>萤潮寻宝</button>
+</div>
+</div>
+<section>
+<span class="eyebrow">01 — 03 &nbsp; / &nbsp; CAMPAIGN</span>
+<h2>通关路线</h2>
+<div class="grid">
+<article><a href="docs/media/reef.jpg"><img src="docs/media/reef.jpg" alt="浅湾瞄准红帆巡逻艇"></a><h3><span class="num">01</span>珊瑚浅湾</h3><p>击沉红帆巡逻艇。白色菱形提示提前量，扇区变金后松手，三发齐射。若浪峰打断蓄瞄，继续按住即可恢复。</p></article>
+<article><a href="docs/media/rescue.jpg"><img src="docs/media/rescue.jpg" alt="在海峡牵引救生艇"></a><h3><span class="num">02</span>暮色海峡</h3><p>根据海图上的金色菱形找到两艘小艇，驶入光圈自动接艇。拖齐两艘后进入灯塔的青色港区即可过关，全程可以不开炮。</p></article>
+<article><a href="docs/media/storm.jpg"><img src="docs/media/storm.jpg" alt="风暴中迎战紫帆旗舰"></a><h3><span class="num">03</span>风暴之眼</h3><p>击沉紫帆旗舰即可通关。每艘存活的护卫使旗舰减伤 30%。建议先清护卫，看到红色雷圈就冲刺离开。</p></article>
+</div>
+<p>结算出现「三片海域全部通关」即完成主线。耐久归零可重试，超时只影响额外勋章。首页的「萤潮寻宝」是独立夜航，停船打捞三件宝物后返回灯塔。</p>
+</section>
+<section id="play" class="pair">
+<div><span class="eyebrow">CONTROLS</span><h2>操作说明</h2>
+<table><thead><tr><th>动作</th><th>Android</th><th>桌面</th></tr></thead><tbody>
+<tr><th>掌舵</th><td>推动左摇杆</td><td>WASD / 方向键</td></tr>
+<tr><th>开火</th><td>拖动右摇杆，松手齐射</td><td>按住鼠标左键，松开齐射</td></tr>
+<tr><th>取消</th><td>右摇杆回中再松手</td><td>鼠标右键</td></tr>
+<tr><th>冲刺</th><td>冲刺键 / 双击左舵</td><td>空格 / Shift</td></tr>
+<tr><th>暂停</th><td>右上角暂停键</td><td>Esc</td></tr>
+</tbody></table>
+<p>瞄准至少 0.36 秒才会发射，约 2 秒后满蓄力。红色扇区预告敌炮，绿色十字可修复 25 点耐久。</p></div>
+<aside><span class="eyebrow">QUICK START</span><h2>运行游戏</h2>
+<h3>Android 7.0 及以上</h3><p>把 <a href="Tidebreak-v8.apk" download>APK</a> 传到安卓设备并安装，横屏打开。轻触画面可跳过片头。首次点「扬帆起航」进入四页教程，随时可在「航海手册」重看。</p>
+<h3>Windows / macOS / Linux</h3><p>使用 Java 17，在解压后的目录执行<br><code>java -jar Tidebreak-v8.jar</code></p>
+<p>Android Studio 打开 <a href="Tidebreak/">Tidebreak</a> 目录。源码、素材说明与构建步骤收录在 <a href="Tidebreak/README.md">开发文档</a>。</p></aside>
+</section>
+</main>
+<footer><span>浪间齐射　/　Tidebreak 8.0</span><a href="https://github.com/tingyangxie/Tidebreak">GitHub 私有仓库 · 需访问权限 ↗</a></footer>
+<script>
+const video=document.querySelector("video");
+const captions={"zh-Hant": [[0.0, 4.6, "浪間齊射 · Android 15 模擬器｜獨立測試程式模擬觸控"], [5.0, 9.3, "可切換語言、調節音量，或重播開場動畫。"], [10.5, 13.0, "左搖桿掌舵，右搖桿瞄準，鬆手開炮。"], [13.2, 15.9, "等扇形區域變成金色，再鬆手齊射。"], [16.0, 18.9, "白浪會打斷瞄準。衝刺可避開炮彈和落雷。"], [19.0, 22.0, "完成三關任務即可通關。超時只影響額外勳章。"], [22.3, 25.4, "珊瑚淺灣｜擊沉紅帆巡邏艇。暫停後可繼續。"], [25.7, 29.3, "菱形標示敵船的預估位置。"], [30.0, 34.6, "越過浪峰後重新蓄力，再次齊射。"], [35.3, 37.4, "攔截成功，獲得三枚勳章。"], [37.7, 43.3, "暮色海峽｜找到兩艘金色救生艇，拖帶返港。"], [44.3, 48.4, "進入小艇的光圈即可自動連接拖繩。"], [49.2, 53.7, "紅色扇區預告敵方炮火，持續機動避開。"], [55.3, 60.1, "兩艘小艇已接上，駛入燈塔旁的青色光圈。"], [61.0, 63.7, "全程沒有開炮，救援成功。"], [64.1, 68.8, "風暴之眼｜擊沉紫帆旗艦。每艘護衛使旗艦減傷 30%。"], [69.1, 73.5, "駛離落雷範圍，優先擊沉護衛。"], [75.1, 80.5, "護甲已破，集中火力攻擊旗艦。"], [82.9, 84.9, "三片海域全部通關｜勳章 9 / 9"], [85.6, 89.8, "海圖保留各關勳章及最佳時間。"], [91.0, 95.5, "支線夜航｜打撈三件寶物後返回港口。"], [97.0, 102.0, "在發光的圓圈內停船，即可自動打撈。"], [109.0, 113.8, "循燈塔指引返回港口。"], [115.0, 117.7, "六分儀、珍珠及王冠已全部尋回。"]], "en": [[0.0, 4.6, "Tidebreak · Android 15 emulator\nTouch input from a separate test app"], [5.0, 9.3, "Change language, adjust sound or replay an opening film."], [10.5, 13.0, "Steer with the left stick. Aim with the right and release to fire."], [13.2, 15.9, "Wait for the cone to turn gold for a focused salvo."], [16.0, 18.9, "Waves reset your aim. Dash to dodge shells and lightning."], [19.0, 22.0, "Clear all three missions to win. Time targets are optional."], [22.3, 25.4, "Coral Bay · Sink the red patrol boat.\nPause and resume without losing progress."], [25.7, 29.3, "The diamond predicts where the moving target will be."], [30.0, 34.6, "Stay on target after the wave and fire again."], [35.3, 37.4, "Patrol sunk · Three medals earned."], [37.7, 43.3, "Dusk Strait · Find both gold skiffs and tow them to port."], [44.3, 48.4, "Sail into a skiff's ring to attach the towline."], [49.2, 53.7, "The red cone warns of incoming fire. Keep moving."], [55.3, 60.1, "Both skiffs are in tow. Enter the ring by the lighthouse."], [61.0, 63.7, "Rescue complete without firing a shot."], [64.1, 68.8, "Storm's Eye · Sink the purple flagship.\nEach escort reduces incoming damage by 30%."], [69.1, 73.5, "Move out of the lightning circle and eliminate the escorts."], [75.1, 80.5, "Armor down. Focus fire on the flagship."], [82.9, 84.9, "Campaign complete · 9 of 9 medals"], [85.6, 89.8, "The chart stores medals and best times for each sea."], [91.0, 95.5, "Optional night voyage · Collect three relics and return to port."], [97.0, 102.0, "Stop inside a glowing circle to recover a relic."], [109.0, 113.8, "Follow the beacon back to port."], [115.0, 117.7, "Sextant, pearl and crown recovered."]]};
+const tracks={};
+for (const lang in captions) {
+ const track=video.addTextTrack("subtitles",lang==="en"?"English":"繁體中文",lang);
+ track.mode="hidden";
+ for(const [start,end,text] of captions[lang])track.addCue(new VTTCue(start,end,text));
+ track.mode="disabled";
+ tracks[lang]=track;
+}
+document.querySelector("#sub").onchange=e=>{
+ for(const lang in tracks)tracks[lang].mode=e.target.value===lang?"showing":"disabled";
+};
+video.addEventListener("error",()=>{
+ const release="https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.0";
+ const notice=document.createElement("p");
+ notice.innerHTML='请先完整解压提交包，或从 <a href="'+release+'">GitHub Release</a> 下载包含录像的提交包。';
+ video.after(notice);
+},{once:true});
+const chapters=[...document.querySelectorAll("button[data-time]")];
+function mark(){
+ const active=chapters.filter(b=>+b.dataset.time<=video.currentTime+.03).pop();
+ chapters.forEach(b=>b.setAttribute("aria-current",String(b===active)));
+}
+chapters.forEach(b=>b.onclick=()=>{
+ video.currentTime=+b.dataset.time;
+ video.play().catch(()=>video.focus());
+ if(video.getBoundingClientRect().top<0)video.scrollIntoView({block:"center"});
+});
+video.addEventListener("timeupdate",mark);
+mark();
+const lang=document.querySelector("#lang");
+const words={
+"操作说明":"Controls","源码目录":"Source","桌面 JAR":"Desktop JAR","Android APK ↓":"Android APK ↓",
+"JAVA / ANDROID / 选题 03":"JAVA / ANDROID / OPTION 03",
+"浪间齐射":"Tidebreak",
+"驾船击沉巡逻艇，拖带两艘救生艇返港，再迎战紫帆旗舰。":"Sink a patrol boat, tow two skiffs to safety and take on the purple flagship.",
+"▶ 独立动画《四海航迹》 · 00:36":"▶ Under Sail · Standalone trailer · 00:36",
+"三关通关录像 · 02:00":"Campaign walkthrough · 02:00",
+"字幕":"Subtitles","关":"Off","单独打开视频 ↗":"Open video ↗",
+"在 Android 15 模拟器连续录制，独立测试程序模拟触控，声音取自游戏内部混音。提交的 APK 由玩家手动操控。":"Continuous Android 15 emulator capture with in-game audio. A separate test app sent touch events. The submitted APK is played manually.",
+"港口与设置":"Port & settings","操作教程":"Tutorial","珊瑚浅湾":"Coral Bay","暮色海峡":"Dusk Strait","风暴之眼":"Storm’s Eye","通关 · 9/9":"All clear · 9/9","海图与记录":"Chart & scores","萤潮寻宝":"Moon Hunt",
+"通关路线":"How to win",
+"击沉红帆巡逻艇。白色菱形提示提前量，扇区变金后松手，三发齐射。若浪峰打断蓄瞄，继续按住即可恢复。":"Sink the red patrol boat. Aim at the white diamond. Release on gold to fire three shots. Keep holding after a wave to refocus.",
+"根据海图上的金色菱形找到两艘小艇，驶入光圈自动接艇。拖齐两艘后进入灯塔的青色港区即可过关，全程可以不开炮。":"Find both gold diamonds on the chart. Sail into each ring to pick up the skiff, then tow both to the lighthouse. Firing is optional.",
+"击沉紫帆旗舰即可通关。每艘存活的护卫使旗舰减伤 30%。建议先清护卫，看到红色雷圈就冲刺离开。":"Sink the purple flagship. Each escort reduces damage to it by 30%. Eliminate the escorts first and dash out of red lightning circles.",
+"结算出现「三片海域全部通关」即完成主线。耐久归零可重试，超时只影响额外勋章。首页的「萤潮寻宝」是独立夜航，停船打捞三件宝物后返回灯塔。":"The campaign ends when all three seas are cleared. Retry if sunk. Time targets affect bonus medals only. Moon Hunt is optional. Stop at three markers to recover the relics and return to port.",
+"动作":"Action","桌面":"Desktop","掌舵":"Steer","推动左摇杆":"Push the left stick","WASD / 方向键":"WASD / arrows","开火":"Fire","拖动右摇杆，松手齐射":"Drag the right stick and release","按住鼠标左键，松开齐射":"Hold left click and release","取消":"Cancel","右摇杆回中再松手":"Center the right stick","鼠标右键":"Right-click","冲刺":"Dash","冲刺键 / 双击左舵":"Dash / double-tap the left stick","空格 / Shift":"Space / Shift","暂停":"Pause","右上角暂停键":"Top-right button",
+"瞄准至少 0.36 秒才会发射，约 2 秒后满蓄力。红色扇区预告敌炮，绿色十字可修复 25 点耐久。":"Aim for at least 0.36 seconds. Full focus takes about two seconds. Red cones warn of enemy fire. Green crates restore 25 hull points.",
+"运行游戏":"Run the game","Android 7.0 及以上":"Android 7.0 or later","把":"Transfer the ","传到安卓设备并安装，横屏打开。轻触画面可跳过片头。首次点「扬帆起航」进入四页教程，随时可在「航海手册」重看。":" to the device and install it. Tap to skip the opening. Select EN, then Set sail. Field guide reopens the tutorial.",
+"使用 Java 17，在解压后的目录执行":"Run this command with Java 17 in the extracted folder.",
+"Android Studio 打开":"In Android Studio, open the ","目录。源码、素材说明与构建步骤收录在":" folder. For build and source notes, see the ","开发文档":"developer guide","。":".",
+"浪间齐射 / Tidebreak 8.0":"Tidebreak 8.0","GitHub 私有仓库 · 需访问权限 ↗":"Private GitHub repository · Access required ↗"
+};
+const translations=[];
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+while(walker.nextNode()){
+ const n=walker.currentNode;
+ if(n.parentNode.tagName==="SCRIPT")continue;
+ const key=n.nodeValue.trim().replace(/\s+/g," ");
+ if(Object.prototype.hasOwnProperty.call(words,key))translations.push([n,n.nodeValue,words[key]]);
+}
+lang.onclick=()=>{
+ const en=document.documentElement.lang!=="en";
+ document.documentElement.lang=en?"en":"zh-CN";
+ translations.forEach(([n,zh,eng])=>n.nodeValue=en?eng:zh);
+ lang.textContent=en?"中文":"EN";
+ const select=document.querySelector("#sub");
+ select.value=en?"en":"";
+ select.dispatchEvent(new Event("change"));
+ video.setAttribute("aria-label",en?"Android campaign walkthrough":"安卓三关通关与夜航演示");
+};
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@ import java.io.File;
 import java.util.Random;
 import javax.imageio.ImageIO;
 
-/** Offline generation of the title illustration, effects, swell and app icon. */
+/** Offline generation of the title illustration, effects and swell. */
 public class Artwork {
   static final String OUT = "app/src/main/assets/";
   static BufferedImage img;
@@ -245,20 +245,5 @@ public class Artwork {
     for (double[] row : field) for (int j = 0; j < 256; j++) row[j] = rng.nextDouble();
     water();
     coast();
-    canvas(192, 192);
-    g.setClip(new java.awt.geom.RoundRectangle2D.Double(0, 0, 192, 192, 48, 48));
-    rect(0x093557, 0, 0, 192, 192);
-    for (int i = 0; i < 16; i++) rect(0x0b7792, 0, 152 - i * 6, 192, i % 3 + 1);
-    BufferedImage atlas = ImageIO.read(new File(OUT + "fleet.png"));
-    BufferedImage ship = atlas.getSubimage(2 * 96, 3 * 96, 96, 96);
-    BufferedImage flags = ImageIO.read(new File(OUT + "pennants.png"));
-    int flag = 26 * 8;
-    Graphics2D icon = ship.createGraphics();
-    icon.drawImage(flags.getSubimage(flag % 32 * 52, flag / 32 * 36, 52, 36), 22, 6, null);
-    icon.dispose();
-    g.setRenderingHint(
-        RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-    g.drawImage(ship, -41, -32, 274, 274, null);
-    save("../res/drawable-nodpi/crest");
   }
 }

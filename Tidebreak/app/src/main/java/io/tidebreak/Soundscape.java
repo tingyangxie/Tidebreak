@@ -44,7 +44,7 @@ final class Soundscape implements Battle.Audio {
   private static final float[] PROP_PAN = {
     .08f, -.164f, .08f, -.66f, -.14f, .67f, .51f, -.46f, .37f, -.16f
   };
-  private final short[][] scores = new short[Opening.LENGTH.length][];
+  private final short[][] scores = new short[Opening.GALE + 1][];
   private int scoreIndex = -1, scoreSample, scoreClock;
   private float scoreLevel;
   private boolean scorePlaying, freshScoreClock;
@@ -217,6 +217,7 @@ final class Soundscape implements Battle.Audio {
     // so it is independent of previous battles, gallery clicks and audio buffer boundaries.
     long now = feature == null ? clock : (long) feature.frame * RATE / Opening.FPS;
     if (!enabled || !active || now < next[id]) return;
+    if (feature != null && feature.style == Opening.SHOWCASE && id == READY) return;
     Random take = feature == null ? variation : featureVariation;
     int[] previous = feature == null ? lastChoice : featureChoices;
     double distance = hypot(dx, dy);
@@ -245,8 +246,7 @@ final class Soundscape implements Battle.Audio {
     double pan = Battle.clamp(dx / 342, -.85, .85);
     double gain = LEVELS[id] * (.89 + take.nextDouble() * .17) / (1 + pow(distance / 438, 1.65));
     if (feature != null && feature.style == Opening.SHOWCASE) {
-      // Keep short status chimes behind the sustained woodwinds.
-      if (id == WIN) gain *= .58;
+      // Keep the rope and winch beneath the score.
       if (id == WINCH || id == ABOARD) gain *= .82;
     }
     double pitch = .944 + .104 * take.nextDouble();
@@ -278,7 +278,7 @@ final class Soundscape implements Battle.Audio {
         duck = 1;
         recess = 0;
       }
-      scoreIndex = g.opening.style;
+      scoreIndex = g.opening.feature() ? Opening.GALE : g.opening.style;
       scoreSample = 0;
       scoreLevel = 0;
     }
@@ -313,7 +313,7 @@ final class Soundscape implements Battle.Audio {
       wind = Showcase.wind(t);
       rain = Showcase.rain(t);
       night = b != null && b.dive != null;
-      double underway = Cinema.ease(t, 1, 5) * (1 - Cinema.ease(t, 48, 52));
+      double underway = Cinema.ease(t, 1, 5) * (1 - Cinema.ease(t, 29, 32));
       speed = b == null ? underway * (.25 + .36 * wind) : min(.91, b.player.travelSpeed() / 136);
       f = .53 + .13 * underway + .14 * wind;
     } else if (film && g.opening.style == Opening.GALE) {
@@ -384,8 +384,6 @@ final class Soundscape implements Battle.Audio {
                   - .16 * Cinema.ease(t, 17.1, 21.4)
                   + .45 * Cinema.ease(t, 25.58, 27.6));
     }
-    if (scorePlaying && scoreIndex == Opening.SHOWCASE)
-      target = (float) Showcase.score(scoreClock / (double) RATE);
     if (target == 0 && scoreLevel < .0001f) {
       scoreIndex = -1;
       return;

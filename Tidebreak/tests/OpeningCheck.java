@@ -22,8 +22,8 @@ final class OpeningCheck {
 
   /** Check outcomes, not just the duration: gameplay tuning can invalidate an old take. */
   private static final class OnScreen {
-    boolean interrupted, refocused, sunk, towed, returned, avoided, exposed, crown, moored;
-    int liveFrames, visited, armor;
+    boolean interrupted, volley, towed, pickup, avoided, exposed, crown, departing;
+    int liveFrames, visited;
 
     void sample(Opening opening) {
       Battle b = opening.voyage;
@@ -37,15 +37,14 @@ final class OpeningCheck {
       switch (b.mission) {
         case REEF:
           interrupted |= b.disrupted == 1 && b.waveNotice > 0 && b.focus < .2 && b.aiming;
-          refocused |= interrupted && b.focus >= Battle.FOCUS_TIME;
-          sunk |= b.ended && b.enemies.isEmpty() && b.salvos == 2 && b.hits >= 5;
+          volley |= b.salvos == 1 && b.hits == 3 && b.disrupted == 0;
           break;
         case RESCUE:
           towed |= b.towed.size() == 2 && b.towed.get(0).range(b.towed.get(1)) > 39;
-          returned |= b.ended && b.player.hp > 0 && b.mission.won(b);
+          pickup |= b.towed.size() == 1 && !b.boats.isEmpty();
           break;
         case FLAGSHIP:
-          armor |= 1 << (b.armor() / 30);
+          check(b.armor() == 0 && play.boss.x > b.player.x, "Clear duel, blue to port");
           avoided |=
               b.lightning > 0
                   && b.dashCd > 0
@@ -54,19 +53,19 @@ final class OpeningCheck {
           break;
         case SALVAGE:
           crown |= b.dive.complete() && b.dive.sites[2].rise > .9 && b.player.speed < 20;
-          moored |= b.ended && b.mission.won(b);
+          departing |= crown && b.player.range(b.harbor) < 205 && b.player.speed > 50;
           break;
       }
     }
 
     void verify(double rate) {
       check(
-          visited == 15 && Math.abs(liveFrames * 60 / rate - 2038) < 13,
+          visited == 15 && Math.abs(liveFrames * 60 / rate - 966) < 13,
           "All four live shots at " + rate);
-      check(interrupted && refocused && sunk, "Wave interrupts focus before the final salvo");
-      check(towed && returned, "Both skiffs in tow and back at port");
-      check(avoided && exposed && armor == 7, "Lightning dodge and 60/30/0 armor progression");
-      check(crown && moored, "Recover the final relic and sail back to the beacon");
+      check(volley && interrupted, "The opening volley lands before the breaker");
+      check(pickup && towed, "Second skiff joins the tow");
+      check(avoided && exposed, "Lightning dodge and direct hit on the flagship");
+      check(crown && departing, "Recover the crown and approach the beacon");
     }
   }
 
@@ -74,6 +73,7 @@ final class OpeningCheck {
     Memory v5 = new Memory();
     v5.write("seenOpening", 1);
     v5.write("seenGale", 1);
+    v5.write("seenShowcase", 1);
     v5.write("v4-stars0", 2);
     Game feature = new Game(v5, i -> {});
     feature.opening.boot();

@@ -37,3 +37,7 @@
 - 可读性、键盘导航和返回层级参考 [Xbox 文字可读性指南](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/101) 与 [Xbox 菜单导航指南](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/112)。高对比度和减弱动效的设计参考 [Sea of Thieves 辅助设置](https://www.seaofthieves.com/accessibility)。上表尺寸根据本作的横屏画布和文字实测制定。
 - 两端共享字库。基于 [缝合像素字体 Fusion Pixel Font 2026.11.10](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10) 的简体中文 12px 比例字体制作。随包附有 [SIL OFL 1.1](../app/src/main/assets/fonts/OFL.txt) 和[上游字体许可](../app/src/main/assets/fonts/LICENSES)。
 - 标题字、图标、港口、海图和三桅船由本目录的 Java 绘图程序生成，随应用离线加载。
+
+## 启动图标
+
+白帆上的青色罗盘与片头主帆呼应。用 JDK 17 在 Tidebreak 目录执行 `sh art/build.sh` 即可随美术资源重建图标。`Launcher.java` 使用与游戏共用的 Java 像素绘图方法。Android 8 起将船身与天海背景分层，支持系统遮罩，另提供单色主题图层。旧版使用 `drawable-nodpi/crest.png`。512 像素无圆角原图见 [tidebreak-icon.png](tidebreak-icon.png)。

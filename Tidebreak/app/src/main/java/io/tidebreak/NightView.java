@@ -42,17 +42,25 @@ final class NightView {
     }
   }
 
-  static void winch(Renderer r, Battle b) {
+  static void winch(Renderer r, Battle b, boolean film) {
     for (Dive.Site point : b.dive.sites) {
       if (point.recovered && point.rise > 0) {
         double x = r.ox + point.x, y = r.oy + point.y;
         double f = 1 - point.rise / 1.4;
         double lift = y - max(18, min(y - 106, 31 + f * 43));
-        r.s.alpha(min(1, point.rise * 3.3));
+        if (film) {
+          // Let the recovered relic clear the mast before it fades.
+          lift = y - 43 - 35 * Cinema.ease(f, 0, .65);
+          x += 56 * Cinema.ease(f, 0, .65);
+        }
+        r.s.alpha(
+            film
+                ? Cinema.ease(f, 0, .16) * (1 - Cinema.ease(f, .64, .9))
+                : min(1, point.rise * 3.3));
         r.s.image(8, 0, 0, 96, 96, x - 60, lift - 60, 120, 120);
         r.icon(point.icon, x, lift, 52);
         r.s.alpha(1);
-      } else if (!point.recovered && point.progress > 0) {
+      } else if (!film && !point.recovered && point.progress > 0) {
         double x = r.ox + b.player.x, y = r.oy + b.player.y;
         r.ring(x, y, 51, 6, 0xb0081b37);
         r.progress(x, y, 51, point.progress, FOAM);

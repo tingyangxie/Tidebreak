@@ -2,23 +2,13 @@ package io.tidebreak;
 
 import static io.tidebreak.Battle.*;
 import static io.tidebreak.Cinema.ease;
-import static io.tidebreak.Opening.FPS;
 
-/** Edit decisions for Under Sail, in 60 Hz simulation steps. No video or profile is loaded. */
+/** Under Sail shares the 36-second score and the water-level shots with Through the Gale. */
 final class Showcase {
-  static final int REEF = 300,
-      RESCUE = 800,
-      SQUALL = 1254,
-      STORM = 1536,
-      DECK = 2122,
-      NIGHT = 2466,
-      PORT = 2964;
-  static final int HOME_SHIFT =
-      (Opening.LENGTH[Opening.SHOWCASE] - Opening.LENGTH[Opening.GALE]) * FPS;
-  static final int STORM_SHIFT = STORM - Passage.OVERHEAD, DECK_SHIFT = DECK - Passage.DECK;
+  static final int REEF = 300, RESCUE = 480, SQUALL = 690;
+  static final int STORM = Passage.OVERHEAD, DECK = Passage.DECK, NIGHT = 1587, PORT = 1830;
 
-  // Each take starts at the actual spawn. Pre-roll the off-screen sailing at two steps per
-  // frame, so joining the rescue and salvage late doesn't stall the displayed simulation.
+  // Enter each run in motion. Pre-roll in small silent batches, even when two runs overlap.
   private static final class Take {
     final int level, seed, at, lead, end;
 
@@ -32,79 +22,64 @@ final class Showcase {
   }
 
   private static final Take[] TAKES = {
-    new Take(Mission.REEF, 7, REEF, 95, RESCUE),
-    new Take(Mission.RESCUE, 60, RESCUE, 868, SQUALL),
-    new Take(Mission.FLAGSHIP, 33, STORM, 68, DECK),
-    new Take(Mission.SALVAGE, 38, NIGHT, 616, PORT)
+    new Take(Mission.REEF, 7, REEF, 222, RESCUE),
+    new Take(Mission.RESCUE, 60, RESCUE, 1018, SQUALL),
+    new Take(Mission.FLAGSHIP, 33, STORM, 307, DECK),
+    new Take(Mission.SALVAGE, 38, NIGHT, 771, PORT)
   };
   SeaReplay live;
-  private SeaReplay next;
+  private final SeaReplay[] preparing = new SeaReplay[TAKES.length];
 
   void step(Opening o) {
     int frame = o.frame;
-    for (Take shot : TAKES) {
+    for (int i = 0; i < TAKES.length; i++) {
+      Take shot = TAKES[i];
       if (frame == shot.end) live = null;
-      int start = shot.at - (shot.lead + 1) / 2;
-      if (frame == start) next = new SeaReplay(shot.level, shot.seed, shot.lead, o.g.events);
+      int start = shot.at - (shot.lead + 2) / 3;
+      if (frame == start)
+        preparing[i] = new SeaReplay(shot.level, shot.seed, shot.lead, o.g.events);
       if (frame >= start && frame < shot.at) {
-        next.advance();
-        if (next.cursor < 0) next.advance();
+        SeaReplay run = preparing[i];
+        for (int j = 0; j < 3 && run.cursor < 0; j++) run.advance();
       }
       if (frame == shot.at) {
-        live = next;
-        next = null;
+        live = preparing[i];
+        preparing[i] = null;
       }
     }
     if (live != null) live.advance();
     o.voyage = live == null ? null : live.sea;
-    if (frame < REEF) Passage.cue(o, frame);
-    else if (frame >= SQUALL && frame < STORM) Passage.cue(o, frame - STORM_SHIFT);
-    else if (frame >= DECK - 109 && frame < NIGHT) Passage.cue(o, frame - DECK_SHIFT);
-    else if (frame >= PORT) Passage.cue(o, frame - HOME_SHIFT);
+    if (frame < REEF || frame >= SQUALL && frame < NIGHT) Passage.cue(o, frame);
     switch (frame) {
       case REEF - 26:
         o.foley(Passage.CANVAS);
         break;
-      case REEF + 45:
-        o.cue(GULL, 177, 154);
-        break;
       case RESCUE - 14:
         o.cue(SPLASH, 106, 78);
         break;
-      case RESCUE + 218:
+      case RESCUE + 85:
         o.cue(STRAIN, -88, 66);
         break;
       case SQUALL - 60:
         o.cue(THUNDER, 210, 314);
         break;
-      case NIGHT + 58:
+      case NIGHT + 135:
         o.cue(SPLASH, -92, 234);
         break;
-      case NIGHT + 299:
-        o.cue(STRAIN, 82, 165);
+      case PORT + 26:
+        o.cue(GULL, 136, 141);
+        break;
+      case PORT + 108:
+        o.cue(STRAIN, 82, 136);
         break;
     }
   }
 
   static double wind(double t) {
-    return (.22 * ease(t, 1.7, 5) + .29 * ease(t, 12, 18) + .49 * ease(t, 18.6, 23.2))
-        * (1 - ease(t, 38.9, 43.8));
+    return (.22 * ease(t, 1.7, 5) + .78 * ease(t, 8, 13.6)) * (1 - ease(t, 25, 29));
   }
 
   static double rain(double t) {
-    return .72 * ease(t, 18.5, 23.6) * (1 - ease(t, 39.1, 42.7));
-  }
-
-  static double score(double t) {
-    return 1.76
-        - .26 * ease(t, 4.2, 5.6)
-        - .27 * ease(t, 15.2, 17)
-        - .57 * ease(t, 21.2, 24.1)
-        + .35 * ease(t, 25.49, 26.6)
-        - .28 * ease(t, 27.7, 29.2)
-        - .09 * ease(t, 33.8, 36)
-        + 1.16 * ease(t, 39.4, 42.6)
-        + .18 * ease(t, 45.1, 48.1)
-        - .26 * ease(t, 49.2, 50.3);
+    return .72 * ease(t, 9.3, 13.6) * (1 - ease(t, 25, 27.7));
   }
 }

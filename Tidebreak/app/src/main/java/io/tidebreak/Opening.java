@@ -10,7 +10,7 @@ import java.util.Random;
  */
 final class Opening {
   static final int DAWN = 0, LOG = 1, STORM = 2, GALE = 3, SHOWCASE = 4, FPS = 60;
-  static final int[] LENGTH = {12, 12, 13, 36, 56};
+  static final int[] LENGTH = {12, 12, 13, 36, 36};
   static final Words[] NAMES = {
     Words.FIRST_LIGHT, Words.JOURNAL, Words.STORM, Words.GALE, Words.SHOWCASE
   };
@@ -43,11 +43,11 @@ final class Opening {
   void boot() {
     // Only introduce the new film once. Keep explicit selections and launch preferences.
     boolean first = g.store.read("seenOpening", 0) == 0;
-    boolean feature = g.store.read("seenShowcase", 0) == 0 && g.store.read("opening", -1) == -1;
+    boolean feature = g.store.read("seenUnderSail8", 0) == 0 && g.store.read("opening", -1) == -1;
     boolean disabled = g.calm || g.store.read("showOpening", -1) == 0;
     if (disabled) {
       if (first) g.saveOption("seenOpening", true);
-      if (feature) g.saveOption("seenShowcase", true);
+      if (feature) g.saveOption("seenUnderSail8", true);
     } else if (everyLaunch || first || feature) start(true);
   }
 
@@ -94,7 +94,7 @@ final class Opening {
   private void finish(boolean complete) {
     if (automatic) {
       g.saveOption("seenOpening", true);
-      if (style == SHOWCASE) g.saveOption("seenShowcase", true);
+      if (style == SHOWCASE) g.saveOption("seenUnderSail8", true);
     }
     voyage = null;
     showcase = null;

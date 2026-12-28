@@ -523,8 +523,8 @@ final class Renderer {
     else NightView.moonlight(this, b);
     buoys(b);
     tide(b, ox, oy);
-    if (b.mission == Mission.RESCUE || b.dive != null) rescue(b);
-    if (b.dive != null) NightView.buoys(this, b);
+    if (b.mission == Mission.RESCUE || b.dive != null) rescue(b, film);
+    if (!film && b.dive != null) NightView.buoys(this, b);
     wake(p, ox, oy, b.level > 0 && b.dive == null, b.time);
     for (Body e : b.enemies) wake(e, ox, oy, b.level > 0, b.time);
     for (Body wreck : b.wrecks) {
@@ -552,8 +552,9 @@ final class Renderer {
           ((int) (160 * (1 - splash.age / .6)) << 24) | 0xbaf7fe);
       impact(ox + splash.x, oy + splash.y, splash.age / .6, true, 57);
     }
-    for (Body k : b.kits)
-      if (!b.wrecks.contains(k) || k.sinkAge > .41) kit(ox + k.x, oy + k.y + sin(b.time * 4) * 3);
+    if (!film || game.opening.style != Opening.SHOWCASE)
+      for (Body k : b.kits)
+        if (!b.wrecks.contains(k) || k.sinkAge > .41) kit(ox + k.x, oy + k.y + sin(b.time * 4) * 3);
     if (b.level == 2) {
       double x = ox + b.stormX, y = oy + b.stormY;
       if (!film && b.stormTimer < 1.6) {
@@ -566,7 +567,7 @@ final class Renderer {
       if (b.lightning > 0) {
         if (!game.calm) {
           double f = b.lightning / .29;
-          if (film && game.opening.style == Opening.GALE) f *= Cinema.ease(f, 1, .74);
+          if (film && game.opening.feature()) f *= Cinema.ease(f, 1, .74);
           box(0, 0, w, h, ((int) (32 * f * f) << 24) | 0x96ecff);
         }
         for (int j = 0; j < 22; j++) {
@@ -642,13 +643,17 @@ final class Renderer {
       ring(u, v, 48, 3, FOAM);
     }
     if (p.hp > 0) vessel(p, u, v, 1.43, b.time);
-    if (b.dive != null) NightView.winch(this, b);
+    if (b.dive != null) NightView.winch(this, b, film);
     if (!film && b.aiming && game.centerTime < 0) aimOverlay(b, ox, oy, u, v);
     if (!film && !b.ended) arrow(u + cos(p.angle) * 60, v + sin(p.angle) * 60, p.angle, FOAM);
 
     for (Shot q : b.shots) {
       if (q.delay > 0) continue;
       double x = ox + q.x, y = oy + q.y;
+      if (film && game.opening.style == Opening.SHOWCASE) {
+        cinema.showcase.tracer(q, x, y);
+        continue;
+      }
       double trail = q.hostile ? .047 : .023;
       line(
           x,
@@ -672,11 +677,11 @@ final class Renderer {
     }
   }
 
-  void rescue(Battle b) {
+  void rescue(Battle b, boolean film) {
     double x = ox + b.harbor.x, y = oy + b.harbor.y;
     boolean home = b.dive != null ? b.dive.complete() : b.boats.isEmpty();
-    dot(x, y, 53, home ? 0x3525ffc0 : 0x210a1832);
-    ring(x, y, 53, 2, home ? FOAM : 0x8297b5ba);
+    if (!film) dot(x, y, 53, home ? 0x3525ffc0 : 0x210a1832);
+    if (!film) ring(x, y, 53, 2, home ? FOAM : 0x8297b5ba);
     s.image(9, 0, 0, 96, 96, x - 55, y - 79, 110, 110);
     s.alpha(home ? .93 : .36);
     s.image(8, 0, 0, 96, 96, x - 49, y - 88, 79, 79);
@@ -704,10 +709,10 @@ final class Renderer {
     }
     for (Body raft : b.boats) {
       double u = ox + raft.x, v = oy + raft.y;
-      dot(u, v, 47, 0x22ffc044);
-      ring(u, v, 47, 1.7, GOLD);
+      if (!film) dot(u, v, 47, 0x22ffc044);
+      if (!film) ring(u, v, 47, 1.7, GOLD);
       s.image(9, 96, 0, 48, 48, u - 30, v - 39 + sin(b.time * 2) * 2, 60, 60);
-      diamond(u, v - 40, 6, GOLD);
+      if (!film) diamond(u, v - 40, 6, GOLD);
     }
   }
 

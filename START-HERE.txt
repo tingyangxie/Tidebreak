@@ -1,0 +1,31 @@
+浪间齐射 · TIDEBREAK 8.0
+Individual Project / Option 3 — Custom game
+
+请先完整解压。打开 index.html 可离线分章观看通关录像、查看操作说明和运行入口。
+Extract the complete package, then open index.html in a browser. For English, select EN.
+
+1   运行 / Play
+    Android 7.0+      Tidebreak-v8.apk
+    Desktop Java 17   java -jar Tidebreak-v8.jar
+
+    轻触跳过开场，首次点「扬帆起航」进入四页教程，首页「航海手册」可重看。
+    Tap to skip. Select EN, then Set sail. Reopen the tutorial from Field guide.
+
+2   通关录像 / Walkthrough
+    Tidebreak-v8-Walkthrough.mp4   02:00
+    00:10 操作介绍 / Tutorial       00:22 珊瑚浅湾 / Coral Bay
+    00:37 暮色海峡 / Dusk Strait    01:04 风暴之眼 / Storm’s Eye
+    01:23 通关结算 / All clear      01:31 萤潮寻宝 / Optional night voyage
+
+    Android 15 模拟器连续录制，独立测试程序模拟触控，安装包需手动操作。
+    Continuous emulator capture with a separate touch test. Play the submitted APK manually.
+    The video includes optional English and Traditional Chinese subtitles.
+
+3   独立动画 / Trailer
+    Tidebreak-v8-Trailer.mp4   00:36   1080p60
+
+4   源码 / Source
+    Android Studio 打开 Tidebreak 子目录，使用 JDK 17 / Android SDK 35。
+    Open the Tidebreak folder in Android Studio. See README.md and docs/English.md.
+    GitHub https://github.com/tingyangxie/Tidebreak (private, access required)
+    离线验收无需 GitHub 账号。No GitHub account is required for offline review.

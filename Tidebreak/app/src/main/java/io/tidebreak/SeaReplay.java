@@ -18,7 +18,6 @@ final class SeaReplay {
         public void write(String key, int value) {}
       };
   final Game game;
-  Renderer renderer;
   final Battle sea;
   final Body first, second, boss;
   int cursor;
@@ -74,7 +73,7 @@ final class SeaReplay {
     game.sound = frame >= 0;
     switch (sea.mission) {
       case REEF:
-        reef(frame);
+        reef(sea.ticks - 95);
         break;
       case RESCUE:
         rescue();

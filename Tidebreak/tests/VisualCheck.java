@@ -18,7 +18,7 @@ final class VisualCheck implements Surface {
   final ArrayList<Rectangle2D> boxes = new ArrayList<>();
   final ArrayList<String> labels = new ArrayList<>();
   int pages, strings, shots;
-  boolean hero, rival, callsign;
+  boolean hero, rival, callsign, captain, flagship, crown;
   double currentAlpha = 1, layer = 1;
   final ArrayDeque<AffineTransform> stack = new ArrayDeque<>();
   AffineTransform view = new AffineTransform();
@@ -120,6 +120,26 @@ final class VisualCheck implements Surface {
       if (id == CLIPPER || id == GUNSHIPS && y < 384) hero = true;
       if (id == GUNSHIPS && y >= 384 || id == CROSSING && (y < 384 || x == 768)) rival = true;
       if (id == CALLSIGN) callsign = true;
+      if (g.page == Game.Page.INTRO
+          && g.opening.style == Opening.SHOWCASE
+          && g.opening.voyage != null) {
+        if (id == 0) {
+          // The fleet atlas has 64 bearings per ship. Measure after the camera transform.
+          double cx = view.getTranslateX(), cy = view.getTranslateY();
+          boolean visible = cx > 36 && cx < g.w - 36 && cy > g.h * .15 && cy < g.h * .85;
+          if (y < 768) captain |= visible;
+          if (y >= 1536) flagship |= visible;
+        }
+        if (id == RELICS && x == 96 && y == 0) {
+          Rectangle2D relic =
+              view.createTransformedShape(new Rectangle2D.Double(u, v, a, b)).getBounds2D();
+          double bars = min(g.h * .098, max(22, (g.h - g.w / 2.08) / 2));
+          verify(
+              relic.getMinY() >= bars && relic.getMaxY() <= g.h - bars,
+              "Crown clipped by letterbox at " + g.opening.frame);
+          crown = true;
+        }
+      }
     }
     verify(
         x >= 0
@@ -137,7 +157,7 @@ final class VisualCheck implements Surface {
     boxes.clear();
     if (page == Game.Page.INTRO) shots++;
     else pages++;
-    hero = rival = callsign = false;
+    hero = rival = callsign = captain = flagship = crown = false;
     renderer.draw(this);
     verify(currentAlpha == 1 && layer == 1, "Unrestored opacity");
     if (page == Game.Page.INTRO && g.opening.style == Opening.GALE) {
@@ -154,7 +174,14 @@ final class VisualCheck implements Surface {
     }
     if (page == Game.Page.INTRO && g.opening.style == Opening.SHOWCASE) {
       double t = g.opening.time;
-      if (t > 21.72 && t < 24.9 || t > 36.1 && t < 38.62)
+      if (g.opening.voyage != null) {
+        if (t < 29.85) verify(captain, "Blue ship off screen at " + t);
+        if (t > 16.6 && t < 21.1) verify(flagship, "Flagship off screen at " + t);
+        if (t > 27.6 && t < 28.2) verify(crown, "No crown above the wreck");
+        for (String label : labels)
+          verify(label.equals(g.t(Words.SKIP)), "Unexpected film HUD " + label);
+      }
+      if (t > 12.1 && t < 15.3 || t > 22.3 && t < 24.8)
         verify(hero && rival, "Both flagships in frame");
     }
     verify(stack.isEmpty() && view.isIdentity(), "Unbalanced transforms");

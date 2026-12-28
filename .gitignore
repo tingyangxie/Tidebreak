@@ -7,3 +7,5 @@
 /*.properties
 /*.md
 .DS_Store
+
+!/README.md

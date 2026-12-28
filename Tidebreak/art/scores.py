@@ -14,7 +14,8 @@ def prepare(src, index, seconds):
     ])
     if len(raw) != seconds * 24000 * 4:
         raise ValueError('Unexpected opening duration')
-    with wave.open(f'app/src/main/assets/score{index}.wav', 'wb') as out:
+    output = 'art/score4-v7.wav' if index == 4 else f'app/src/main/assets/score{index}.wav'
+    with wave.open(output, 'wb') as out:
         out.setparams((2, 2, 24000, 0, 'NONE', 'NONE'))
         out.writeframes(raw)
 

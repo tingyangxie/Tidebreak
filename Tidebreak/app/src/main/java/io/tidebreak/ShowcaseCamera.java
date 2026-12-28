@@ -21,15 +21,9 @@ final class ShowcaseCamera {
     r.background(0, -w / 2 - 36 * t, -h / 2);
     double u = w * .275, v = h * .674, x = .74 * w, y = .364 * h;
     double course = atan2(y - v, x - u);
-    double spread = .174 + .133 * cos(t * 2.64);
-    double range = hypot(y - v, x - u) * 1.16;
-    c.s.sector(u, v, range, course, spread, 0x47ffde69);
-    for (int j = -1; j <= 1; j += 2) {
-      double a = course + j * spread;
-      r.line(u, v, u + cos(a) * range, v + sin(a) * range, 6, 0xffffd468);
-    }
+    double range = hypot(y - v, x - u);
     double size = min(w / 188, h / 124);
-    r.ship(1, x, y, course + 2.48, size);
+    r.ship(2, x, y, course + 2.48, size);
     r.ship(0, u, v, course + .097 * sin(3.1 * t), size * 1.19);
     double f = (t * .69 + .57) % 1;
     for (int i = -1; i <= 1; i++) {
@@ -42,128 +36,96 @@ final class ShowcaseCamera {
     c.edges(.35);
   }
 
+  // Echo the deck tracers at the simulated projectile's position and velocity.
+  void tracer(Battle.Shot q, double x, double y) {
+    int glow = q.hostile ? 0xff632b : 0xffba43;
+    for (int i = 3; i > 0; i--) {
+      double tail = .027 * i;
+      r.line(x, y, x - q.vx * tail, y - q.vy * tail, i * 1.7, tint(glow, .71 / i));
+    }
+    c.glow(x, y, 21, .62);
+    r.dot(x, y, 5.2, 0xff000000 | glow);
+    r.dot(x, y, 3, 0xfffff5ca);
+  }
+
+  // Hold the same aperture over the deck and live sea. Open it only when we land.
   double bars(double t) {
-    return 1
-        - ease(t, 4.38, 5.03)
-        + ease(t, 20.19, 21)
-        - ease(t, 25.54, 26.24)
-        + ease(t, 34.89, 35.41)
-        - ease(t, 41.1, 41.92)
-        + ease(t, 48.66, 49.62)
-        - ease(t, 50.33, 53.2);
+    return 1 - ease(t, 30.7, 33.3);
+  }
+
+  private double homeTime(double t) {
+    // Join the lighthouse close-up late and settle on the menu's clock before the title.
+    return t - 1.18 * (1 - ease(t, 30.5, 33.7));
   }
 
   void draw(double t) {
     int frame = c.o.frame;
-    double part = t;
-    if (frame < REEF) c.gale.departure(t, clock(t));
-    else if (c.o.showcase.live != null) play(c.o.showcase.live, t);
-    else if (frame < STORM) {
-      part = t - STORM_SHIFT / (double) FPS;
-      c.gale.departure(part, clock(part));
-    } else if (frame < NIGHT) {
-      part = t - DECK_SHIFT / (double) FPS;
-      c.gale.action.battle(part, clock(part));
-    } else c.gale.home(t - HOME_SHIFT / (double) FPS);
+    if (c.o.showcase.live != null) play(c.o.showcase.live, t);
+    else if (frame < STORM) c.gale.departure(t, clock(t));
+    else if (frame < NIGHT) c.gale.action.battle(t, clock(t));
+    else c.gale.home(homeTime(t));
     c.edges(.34 * bars(t));
     if (abs(frame - REEF) < 60) sail(t - REEF / (double) FPS);
     if (abs(frame - RESCUE) < 74) greenSea(t - RESCUE / (double) FPS);
     if (abs(frame - SQUALL) < 72) squall(t - SQUALL / (double) FPS);
-    if (frame >= STORM - 38 && frame <= STORM + 77) {
-      double water = t - STORM_SHIFT / (double) FPS;
-      c.gale.action.transitions(water, clock(water));
-    }
-    if (abs(frame - DECK) < 52) {
-      double flag = t - DECK_SHIFT / (double) FPS;
-      c.gale.action.transitions(flag, clock(flag));
-    }
+    if (frame >= Passage.SPRAY && frame < DECK + 52) c.gale.action.transitions(t, clock(t));
     if (abs(frame - NIGHT) < 130) sparks(t - NIGHT / (double) FPS);
-    if (abs(frame - PORT) < 140) lantern(t - PORT / (double) FPS, t - HOME_SHIFT / (double) FPS);
+    if (abs(frame - PORT) < 140) lantern(t - PORT / (double) FPS, homeTime(t));
   }
 
   private double clock(double t) {
     return c.calm ? t * .29 : t;
   }
 
-  // The HUD is drawn by the very same mobile renderer, outside the camera transform. Only
-  // the two ends of a shot can move away from the game's normal dead-zone camera.
+  // Like Through the Gale, follow the action in world coordinates, independently of touch input.
   private void play(SeaReplay replay, double t) {
-    Game g = replay.game;
-    g.english = c.g.english;
-    g.calm = c.calm;
-    g.contrast = c.g.contrast;
-    g.w = c.g.w;
-    g.h = c.g.h;
-    if (replay.renderer == null) replay.renderer = new Renderer(g);
-    Renderer view = replay.renderer;
-    view.prepare(c.s);
-    Battle b = g.battle;
-    double head, tail;
+    Battle b = replay.sea;
+    Battle.Body p = b.player;
     switch (b.mission) {
       case REEF:
-        head = 1 - ease(t, 5.02, 5.98);
-        tail = ease(t, 12.88, 13.44);
+        // Follow the first volley across the bay, then meet the white water at the blue bow.
+        double hit = ease(t, 5.46, 6.24), breaker = ease(t, 6.28, 7.96);
+        double focus = .40 + .14 * hit - .49 * breaker;
+        c.live(
+            mix(p.x, replay.first.x, focus),
+            mix(p.y, replay.first.y, .45 + .05 * hit - .41 * breaker),
+            1.81 + .78 * breaker,
+            .04 + .12 * breaker);
         break;
       case RESCUE:
-        head = 1 - ease(t, 13.41, 14.47);
-        tail = ease(t, 20.19, 20.94);
+        // Keep the second skiff in view through the turn, then give the tow room to run.
+        double turn = ease(t, 8.48, 9.94);
+        c.live(p.x - 52 + 23 * turn, p.y + 14 - 26 * turn, 2.54 - .66 * turn, .085 - .14 * turn);
+        double cloud = ease(t, 9.07, 11.47);
+        c.veil(0x0a1c36, .43 * cloud);
+        c.gale.haze(clock(t), c.h * .28, .33 * cloud);
+        c.storm.rain(clock(t), .59 * cloud);
         break;
       case FLAGSHIP:
-        head = 1 - ease(t, 25.64, 26.33);
-        tail = ease(t, 34.51, 35.41);
+        // Widen for the dash. Push in along the return fire.
+        Battle.Body e = replay.boss;
+        double shot = ease(t, 19.4, 20.39), deck = ease(t, 20.42, 21.58);
+        double weight = .45 + .082 * shot - .13 * deck;
+        double zoom = 2.15 - .52 * ease(t, 17.1, 18.96) + .58 * deck;
+        zoom = min(zoom, c.w * .93 / (abs(e.x - p.x) + 150));
+        c.live(mix(p.x, e.x, weight), mix(p.y, e.y, weight), zoom, -.065 - .095 * shot);
+        c.gale.haze(clock(t), c.h * .24, .26);
+        c.storm.rain(clock(t), c.calm ? .27 : .64);
         break;
-      default:
-        head = 1 - ease(t, 41.21, 42.54);
-        tail = ease(t, 48.16, 49.43);
+      case SALVAGE:
+        // Rise with the crown, follow the wake and match the beacon to the harbor sky.
+        double sail = ease(t, 27.8, 29.15), light = ease(t, 29.49, 30.48);
+        double scale = c.calm ? 1.51 : 2.82 - 1.18 * sail + .87 * ease(t, 29.92, 30.49);
+        double x = mix(p.x + 79 * sail, b.harbor.x - 9 - .183 * c.w / scale, light);
+        double y = mix(p.y - 25 + 64 * sail, b.harbor.y - 48 + .088 * c.h / scale, light);
+        c.live(x, y, scale, 0);
+        lampX = c.cx + (b.harbor.x - 9 - x) * scale;
+        lampY = c.cy + (b.harbor.y - 48 - y) * scale;
         break;
-    }
-    double zoom = 1, x = b.camera.x, y = b.camera.y;
-    double centerX = view.cx + r.safeX, centerY = view.cy + r.safeY;
-    if (!c.calm) {
-      if (b.level == 0) {
-        zoom += .42 * head;
-        x += 114 * head;
-      }
-      if (b.level == 1) zoom += .19 * head;
-      if (b.level == 2) {
-        zoom += .46 * tail;
-        x += 116 * tail;
-      }
-      if (b.dive != null) {
-        zoom += .42 * head + 1.54 * tail;
-        x = mix(x, b.harbor.x - 9 - (.683 * c.w - centerX) / zoom, tail);
-        y = mix(y, b.harbor.y - 48 - (.412 * c.h - centerY) / zoom, tail);
-      }
-    }
-    c.s.push(centerX, centerY, 0);
-    c.s.scale(zoom);
-    c.s.push(-centerX, -centerY, 0);
-    view.w = c.w;
-    view.h = c.h;
-    view.cx = centerX;
-    view.cy = centerY;
-    view.scene(b, false, false, x, y);
-    c.s.pop();
-    c.s.pop();
-    if (b.level == 1 && t > 17.45) {
-      double weight = ease(t, 17.45, 20.96);
-      c.veil(0x0a1c36, .41 * weight);
-      c.gale.haze(t, c.h * .28, .28 * weight);
-      c.storm.rain(t, .59 * weight);
-    }
-    double opacity = (1 - ease(head, .08, .82)) * (1 - ease(tail, .12, .86));
-    if (opacity > .001) {
-      c.s.push(r.safeX, r.safeY, 0);
-      c.s.opacity(opacity);
-      view.prepare(c.s);
-      view.ox = view.cx - b.camera.x;
-      view.oy = view.cy - b.camera.y;
-      view.navigation.draw(b);
-      view.hud.draw(b);
-      c.s.opacity(1);
-      c.s.pop();
     }
   }
+
+  private double lampX, lampY;
 
   // Sunlight on the main course. The near shrouds cross sooner than the canvas.
   private void sail(double u) {
@@ -327,21 +289,18 @@ final class ShowcaseCamera {
     double x = mix(.683 * c.w, (c.w - 880 * z) * .653 + 718 * z, pull);
     double y = mix(.412 * c.h, (c.h - 360 * z) * .40 + 86 * z, pull);
     if (u < 0 && c.o.voyage != null) {
-      Battle b = c.o.voyage;
-      double v = ease(u, -1.24, -.01);
-      x = mix(c.g.w * .5 + r.safeX + b.harbor.x - 9 - b.camera.x, x, v);
-      y = mix(c.g.h * .5 + r.safeY + b.harbor.y - 48 - b.camera.y, y, v);
+      double v = ease(u, -.4, -.01);
+      x = mix(lampX, x, v);
+      y = mix(lampY, y, v);
     }
     double aura = ease(u, -1.25, -.07) * (1 - ease(u, .01, 1.86));
     double mask = 1 - ease(abs(u), .018, u < 0 ? .36 : .61);
     // Cross from the real port beacon to the exact harbor sky drawn in the next shot.
     if (u < 0 && u > -.71) {
       double s = z * mix(2.28, 1, pull);
-      double lx = mix(.683 * c.w, (c.w - 880 * z) * .653 + 718 * z, pull);
-      double ly = mix(.412 * c.h, (c.h - 360 * z) * .40 + 86 * z, pull);
       c.s.opacity(ease(u, -.71, -.006));
       if (c.calm) Port.home(r);
-      else Port.sky(r, lx - 718 * s, ly - 86 * s, s, r.t);
+      else Port.sky(r, x - 718 * s, y - 86 * s, s, r.t);
       c.s.opacity(1);
     }
     if (!c.calm) {
