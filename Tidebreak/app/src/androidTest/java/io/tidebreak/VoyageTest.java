@@ -191,18 +191,8 @@ public class VoyageTest extends Instrumentation {
         sleep(940);
       }
       if (gameplay) {
-        sleep(2500);
-        tap(LANGUAGE);
-        sleep(1300);
-        tap(LANGUAGE);
-        sleep(900);
-        tap(SETTINGS);
-        sleep(1800);
-        tap(FILMS);
-        sleep(1700);
-        tap(BACK);
-        tap(CLOSE);
-        sleep(610);
+        sleep(2180);
+        result.putLong("guide", SystemClock.elapsedRealtime() - origin);
       }
       if (game.english != english) throw new AssertionError("Language toggle");
       tap(SAIL);
@@ -211,7 +201,7 @@ public class VoyageTest extends Instrumentation {
       }
       for (int i = 0; i < Game.LESSONS; i++) {
         expect(Game.Page.GUIDE);
-        sleep(gameplay ? 2750 : 1100);
+        sleep(gameplay ? (i == 0 || i == 3 ? 2360 : 2930) : 1100);
         tap(NEXT);
       }
       if (game.page == Game.Page.CHART) {
@@ -221,7 +211,7 @@ public class VoyageTest extends Instrumentation {
       for (int i = 0; i < 3; i++) {
         expect(Game.Page.PLAY);
         if (gameplay) result.putLong("start" + i, SystemClock.elapsedRealtime() - origin);
-        if (i == 0) {
+        if (i == 0 && !gameplay) {
           sleep(900);
           tap(PAUSE);
           expect(Game.Page.PAUSED);
@@ -246,7 +236,8 @@ public class VoyageTest extends Instrumentation {
           }
           tap(RESUME);
         }
-        sail(i);
+        if (gameplay) practice(i);
+        else sail(i);
         expect(i == 2 ? Game.Page.COMPLETE : Game.Page.WON);
         result.putString(
             "stage" + i,
@@ -260,24 +251,28 @@ public class VoyageTest extends Instrumentation {
                 + game.battle.salvos
                 + ", hits "
                 + game.battle.hits);
-        sleep(gameplay ? 2100 : 950);
+        sleep(gameplay ? (i == 2 ? 3380 : 2240) : 950);
         tap(PRIMARY);
       }
       expect(Game.Page.HOME);
       tap(SAIL);
       expect(Game.Page.CHART);
-      sleep(900);
+      if (gameplay) result.putLong("chart", SystemClock.elapsedRealtime() - origin);
+      sleep(gameplay ? 1540 : 900);
       if (tour || gameplay) {
         tap(AREA2);
         sleep(1120);
-        tap(AREA1);
-        sleep(1160);
+        if (tour) {
+          tap(AREA1);
+          sleep(1160);
+        }
         tap(AREA3);
         sleep(960);
       }
       tap(BACK);
       if (english != game.english) tap(LANGUAGE);
       expect(Game.Page.HOME);
+      if (gameplay) result.putLong("night", SystemClock.elapsedRealtime() - origin);
       tap(NIGHT);
       expect(Game.Page.GUIDE);
       sleep(gameplay ? 2400 : 1000);
@@ -387,6 +382,66 @@ public class VoyageTest extends Instrumentation {
     sleep(220);
   }
 
+  // Keep only input timing and outcome data, so subtitle cues can be checked against the
+  // same continuous take. All coordinates below are passed through the normal touch listener.
+  void practice(int index) {
+    PracticeHelm helm = new PracticeHelm();
+    StringBuilder events = new StringBuilder();
+    int[] last = {-1, -1, -1, -1, -1, -1};
+    long until = SystemClock.uptimeMillis() + 85000;
+    boolean[] done = {false};
+    double left = 110, right = w - 110, y = h - 105;
+    runOnMainSync(() -> send(MotionEvent.ACTION_DOWN, left, y));
+    while (!done[0] && SystemClock.uptimeMillis() < until) {
+      runOnMainSync(
+          () -> {
+            Battle b = game.battle;
+            long stamp = SystemClock.elapsedRealtime() - origin;
+            int[] stats = {
+              b.hits, b.player.hp, b.disrupted, b.towed.size(), b.armor(), b.enemies.size()
+            };
+            if (!java.util.Arrays.equals(last, stats)) {
+              events.append(stamp).append("=").append(java.util.Arrays.toString(stats)).append(";");
+              System.arraycopy(stats, 0, last, 0, stats.length);
+            }
+            double x = left + helm.leftX, v = y + helm.leftY;
+            if (b.ended || game.page != Game.Page.PLAY) {
+              if (game.trigger == 1) send(MotionEvent.ACTION_POINTER_UP | 256, x, v, right, y);
+              send(MotionEvent.ACTION_UP, x, v);
+              result.putLong("end" + index, stamp);
+              done[0] = true;
+              return;
+            }
+            helm.sample(b);
+            x = left + helm.leftX;
+            v = y + helm.leftY;
+            double rx = right + helm.rightX, ry = y + helm.rightY;
+            if (helm.press) send(MotionEvent.ACTION_POINTER_DOWN | 256, x, v, right, y);
+            if (game.trigger == 1) {
+              send(MotionEvent.ACTION_MOVE, x, v, rx, ry);
+              if (helm.dash) {
+                send(MotionEvent.ACTION_POINTER_DOWN | 512, x, v, rx, ry, game.boostX(), h - 72);
+                send(MotionEvent.ACTION_POINTER_UP | 512, x, v, rx, ry, game.boostX(), h - 72);
+              }
+              if (helm.release) {
+                events.append(stamp).append("@").append(Math.round(1000 * b.focus)).append(";");
+                send(MotionEvent.ACTION_POINTER_UP | 256, x, v, rx, ry);
+              }
+            } else {
+              send(MotionEvent.ACTION_MOVE, x, v);
+              if (helm.dash) {
+                send(MotionEvent.ACTION_POINTER_DOWN | 256, x, v, game.boostX(), h - 72);
+                send(MotionEvent.ACTION_POINTER_UP | 256, x, v, game.boostX(), h - 72);
+              }
+            }
+          });
+      sleep(39);
+    }
+    result.putString("events" + index, events.toString());
+    result.putInt("waves" + index, game.battle.disrupted);
+    sleep(1100);
+  }
+
   void sail(int index) {
     long end = SystemClock.uptimeMillis() + 85000;
     double[] stick = {110, h - 105};
@@ -407,13 +462,6 @@ public class VoyageTest extends Instrumentation {
             if (b.mission == Mission.RESCUE) {
               Battle.Body target = b.boats.isEmpty() ? b.harbor : b.boats.get(0);
               a = b.player.bearing(target);
-              if (gameplay
-                  && b.dashCd <= 0
-                  && b.player.range(target) > 230
-                  && abs(Battle.wrap(a - b.player.angle)) < .26) {
-                send(MotionEvent.ACTION_POINTER_DOWN | 256, stick[0], stick[1], w - 243, h - 72);
-                send(MotionEvent.ACTION_POINTER_UP | 256, stick[0], stick[1], w - 243, h - 72);
-              }
             } else {
               double d = b.player.range(n);
               a = b.player.bearing(n) - (d > 315 ? .55 : d < 135 ? 1.92 : 1.48);
@@ -508,7 +556,7 @@ public class VoyageTest extends Instrumentation {
               sailing[0] = false;
             } else {
               if (!sailing[0]) send(MotionEvent.ACTION_DOWN, 110, h - 105);
-              double force = min(60, dist * .84);
+              double force = min(gameplay ? 55 + 4 * sin(b.time * 2.3) : 60, dist * .84);
               stick[0] = 110 + force * (x - b.player.x) / dist;
               stick[1] = h - 105 + force * (y - b.player.y) / dist;
               send(MotionEvent.ACTION_MOVE, stick[0], stick[1]);

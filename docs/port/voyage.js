@@ -1,0 +1,46 @@
+// Seconds in the uncut capture. The packager also uses these for MP4 chapters and subtitles.
+const voyage = {
+  "duration": 135,
+  "chapters": [
+    ["port",     0,    "启航",     "Home"],
+    ["guide",    2.14, "教学",     "Tutorial"],
+    ["reef",    14,    "珊瑚浅湾", "Coral Bay"],
+    ["rescue",  27,    "暮色海峡", "Dusk Strait"],
+    ["storm",   56.3,  "风暴之眼", "Storm's Eye"],
+    ["clear",   90.48, "通关结算", "All clear"],
+    ["chart",   94.6,  "海图",     "Chart"],
+    ["night",   99,    "萤潮寻宝", "Moon Hunt"]
+  ],
+  "cues": [
+    [0, 2, "Android 15 模擬器 · 測試程式模擬觸控", "Android 15 emulator · Scripted touch input"],
+    [2.14, 4.52, "左搖桿掌舵，右搖桿瞄準，鬆手開炮。", "Steer on the left. Aim and release on the right."],
+    [4.7, 7.64, "蓄力越久，三發炮彈越集中。", "A longer draw narrows the spread of all three shells."],
+    [7.87, 10.77, "白浪打斷瞄準，紅色扇區預告敵炮。", "Waves break focus. Red cones warn of enemy fire."],
+    [11, 13.43, "完成三關即可通關，勳章是額外獎勵。", "Clear three missions to win. Medals are optional."],
+    [14, 16.6, "珊瑚淺灣 · 短蓄力試射，只命中一發。", "Coral Bay · A quick shot lands one of three shells."],
+    [16.91, 20.1, "跟隨白色菱形修正提前量，等射界收窄。", "Adjust toward the white diamond as the cone narrows."],
+    [20.72, 23.25, "越過浪峰，回身再射。", "Cross the wave and turn the guns back on the patrol."],
+    [24.1, 26.57, "巡邏艇沉沒，下一站是救援。", "Patrol sunk. Next up, a rescue."],
+    [27, 31.6, "暮色海峽 · 看小地圖，尋找兩個金色菱形。", "Dusk Strait · Find the two gold diamonds on the chart."],
+    [32.15, 35.7, "進入光圈，拖繩會自動接上第一艘小艇。", "Enter the ring to attach the first towline."],
+    [37.15, 40.8, "避開來襲的炮彈，繼續尋找第二艘小艇。", "Slip past the shells and look for the second skiff."],
+    [45.83, 49.8, "已接上兩艘小艇，跟隨青色箭頭返港。", "Both skiffs are in tow. Follow the teal arrow home."],
+    [50, 53, "把小艇帶進燈塔旁的光圈。", "Bring the skiffs into the ring by the lighthouse."],
+    [53.5, 55.86, "一炮未發，完成救援。", "Rescue complete without firing a shot."],
+    [56.3, 60, "風暴之眼 · 兩艘護衛讓紫帆旗艦減傷 60%。", "Storm's Eye · Two escorts cut flagship damage by 60%."],
+    [60.7, 63.6, "浪峰打斷蓄力，這一輪只命中一發。", "The wave breaks focus. Only one shot lands."],
+    [65.32, 68.34, "第一艘護衛沉沒，旗艦減傷降至 30%。", "One escort down. The flagship now blocks 30%."],
+    [71, 74.5, "紅圈是落雷區，趁閃電落下前駛離。", "Move clear of the red circle before lightning strikes."],
+    [77.66, 80.65, "兩艘護衛都已擊沉，轉向紫帆旗艦。", "Both escorts are down. Turn toward the flagship."],
+    [83.25, 85.64, "白浪再次打斷瞄準，這一輪全部落空。", "Another wave. All three shots miss."],
+    [86, 89.36, "拉開距離，修正射角再開火。", "Make room, correct the angle and fire again."],
+    [90.48, 93.85, "三片海域全部通關 · 剩餘耐久 14 · 勳章 8 / 9", "All three seas cleared · 14 hull left · 8 of 9 medals"],
+    [94.6, 98.17, "海圖保留每關的勳章與最佳時間。", "The chart saves medals and best times for each sea."],
+    [99, 102.2, "額外夜航 · 打撈三件寶物後返回燈塔。", "Optional Moon Hunt · Recover three relics and return."],
+    [103, 106.2, "在光圈內停船，打撈六分儀。", "Stop in the ring to recover the sextant."],
+    [110.2, 113.6, "沿著發光的水路找到王冠。", "Follow the glowing shoals to the crown."],
+    [119, 122.32, "最後一件寶物是珍珠。", "The pearl is the last find."],
+    [124.35, 128, "三件寶物已集齊，跟隨燈塔的光束返港。", "All three recovered. Follow the beacon back to port."],
+    [129.7, 132.1, "滿載而歸 · 夜航完成", "Moon Hunt complete"]
+  ]
+};

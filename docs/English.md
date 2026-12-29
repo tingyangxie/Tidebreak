@@ -1,41 +1,87 @@
-# Tidebreak · 浪间齐射
+<p align="center">
+  <img src="../Tidebreak/app/src/main/res/drawable-nodpi/crest.png" width="96" height="96" alt="Tidebreak app icon">
+</p>
 
-[中文首页](../README.md) · [Download the complete submission](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.0/Tidebreak-v8-Submission.zip)
+<h1 align="center"><img src="brand/tidebreak.png" width="310" alt="Tidebreak · 浪间齐射"></h1>
 
-**Individual Project, option 3 — custom game.** Steer a sailing ship, rescue two skiffs and challenge the flagship. The Android game and desktop version use the same Java simulation. After installation, neither version needs a network connection.
+<p align="center">Steer with one thumb. Aim with the other. Can you rescue both skiffs without firing a shot?</p>
 
-## Run the game
+<p align="center">
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.apk">Android 7.0+ · APK</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.jar">Java 17 · JAR</a> ·
+  <a href="../README.md">简体中文</a>
+</p>
 
-1. Extract the whole submission. Open `index.html` for the video chapters, or open the two MP4 files directly.
-2. Install `Tidebreak-v8.apk` on Android 7.0 or later. This is a debug build for assessment. Alternatively, run `java -jar Tidebreak-v8.jar` with Java 17 on a desktop.
-3. Tap to skip the opening. Select **EN** at the top right if necessary. Choose **Set sail** to start the four-page tutorial. **Field guide** reopens it at any time from the title screen.
+<p align="center">
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.zip"><img src="brand/package-en.png" width="206" alt="Download Tidebreak.zip"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Walkthrough.mp4"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Trailer.mp4"><img src="brand/trailer-en.png" width="206" alt="Trailer 00:36"></a>
+</p>
 
-| Action | Touch | Desktop |
+<p align="center">
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Trailer.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="media/harbor.jpg">
+      <img src="media/under-sail.webp" width="100%" alt="Under Sail, silent preview. Sail out of port, fire across the swell, tow the skiffs and face the flagship.">
+    </picture>
+  </a>
+</p>
+
+**Offline review**　Extract [Tidebreak.zip](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.zip), open `index.html` and select **EN**. Choose **Walkthrough → 01:30 All clear** to see the result or **Get game** to play.
+
+<h2><picture><source media="(max-width: 600px)" srcset="brand/seas-en-small.png"><img src="brand/seas-en.png" width="100%" alt="Three seas"></picture></h2>
+
+| 00:14 · Coral Bay | 00:27 · Dusk Strait | 00:56 · Storm's Eye |
+| :---: | :---: | :---: |
+| [![Patrol boat](media/reef.jpg)](media/reef.jpg) | [![Towing two skiffs](media/rescue.jpg)](media/rescue.jpg) | [![Purple flagship](media/storm.jpg)](media/storm.jpg) |
+| Sink the red patrol boat | Tow both skiffs to the lighthouse | Sink the purple flagship |
+
+Clear all three missions to win. Time and hull condition affect bonus medals only. **Moon Hunt** is an optional voyage. Stop at each of the three relics and bring them back to port.
+
+<details>
+<summary>See the result, chart and night voyage</summary>
+
+| 01:30 · All clear | 01:34 · Chart | 01:39 · Moon Hunt |
+| :---: | :---: | :---: |
+| [![Eight of nine medals](media/victory.jpg)](media/victory.jpg) | [![Saved campaign results](media/chart.jpg)](media/chart.jpg) | [![Salvage by moonlight](media/night.jpg)](media/night.jpg) |
+
+The continuous recording comes from an Android 15 emulator. A [separate test app](../Tidebreak/app/src/androidTest/java/io/tidebreak/PracticeHelm.java) supplied touch input. Two waves interrupted aim in the flagship battle. The run finished with 14 hull points and eight of nine medals. The game APK is played manually.
+
+</details>
+
+<h2><picture><source media="(max-width: 600px)" srcset="brand/controls-en-small.png"><img src="brand/controls-en.png" width="100%" alt="Controls"></picture></h2>
+
+Tap to skip the opening. Select **EN** and choose **Set sail** for the four-page tutorial. Reopen it from **Field guide**.
+
+| | Touch | Desktop |
 | --- | --- | --- |
-| Steer | Push the left stick | WASD or arrows |
-| Fire | Drag the right stick, then release | Hold the left mouse button, then release |
-| Cancel | Return the right stick to center | Right-click |
+| Steer | Left stick | WASD or arrow keys |
+| Aim and fire | Drag the right stick and release | Hold the left mouse button and release |
+| Cancel | Return the stick to center | Right-click |
 | Dash | Tap Dash or double-tap the left stick | Space or Shift |
-| Pause | Pause button or Back | Esc |
+| Pause | Top-right pause button | Esc |
 
-Hold for at least 0.36 seconds. A gold cone signals full focus after about two seconds. A wave resets focus for both sides. Keep holding to refocus. Red cones mark incoming fire and red circles warn of lightning. Green crates restore 25 hull points.
+Hold for at least 0.36 seconds to fire. After about two seconds the cone turns gold and the three shells group tightly. A wave breaks focus. Keep holding to aim again.
 
-## Verify completion
+<h2><picture><source media="(max-width: 600px)" srcset="brand/build-en-small.png"><img src="brand/build-en.png" width="100%" alt="Build and test"></picture></h2>
 
-The two-minute **Walkthrough** is a continuous Android 15 emulator capture with in-game audio. A separate instrumentation APK sent touch events. The submitted game has no test driver. Select English subtitles in a compatible player or use the subtitle menu under the video on the offline page. The standalone 36-second **Trailer** is the opening animation.
+Open [Tidebreak](../Tidebreak/) in Android Studio with JDK 17 and Android SDK 35. Android and desktop share the same Java simulation.
 
-| Video | Objective |
-| --- | --- |
-| 00:10 | Review the illustrated tutorial. |
-| 00:22 | Coral Bay — sink the red patrol boat. |
-| 00:37 | Dusk Strait — enter both skiff rings and tow the pair to the lighthouse. No shots are required. |
-| 01:04 | Storm’s Eye — sink the purple flagship. Each surviving escort reduces damage to it by 30%. |
-| 01:23 | The results screen confirms all three seas cleared. This run earned nine medals. |
-| 01:25 | Revisit the chart to see saved progress. |
-| 01:31 | Optional Moon Hunt — stop at each glowing marker, recover three relics and return to port. |
+<details>
+<summary>Build commands and source map</summary>
 
-Each mission unlocks the next. Losing all hull points allows a retry. Time and remaining hull affect bonus medals only. Moon Hunt is independent of the campaign.
+```sh
+cd Tidebreak
+./gradlew assembleDebug      # Windows: gradlew.bat assembleDebug
+sh tests/check.sh
+sh desktop/build.sh --test
+java -jar build/Tidebreak.jar
+```
 
-![Final result with all nine medals](media/victory.jpg)
+- [Mission.java](../Tidebreak/app/src/main/java/io/tidebreak/Mission.java) defines how each mission ends.
+- [Battle.java](../Tidebreak/app/src/main/java/io/tidebreak/Battle.java) updates wind, steering, aim and shell trajectories at 60 Hz.
+- [SeaReplay.java](../Tidebreak/app/src/main/java/io/tidebreak/SeaReplay.java) runs the opening sequence without touching player progress.
 
-Open the `Tidebreak` folder in Android Studio with JDK 17 and Android SDK 35. Run `./gradlew assembleDebug` there, or `gradlew.bat assembleDebug` on Windows. See [mission rules](../Tidebreak/app/src/main/java/io/tidebreak/Mission.java), [device test](../Tidebreak/app/src/androidTest/java/io/tidebreak/VoyageTest.java) and [verification notes](Verification.md).
+</details>
+
+[Game manual](../Tidebreak/README.md) · [Verification](Verification.md) · [Art and fonts](../Tidebreak/art/INTERFACE.md) · [Audio credits](../Tidebreak/art/RECORDINGS.md) · [Offline package](port/README.md)

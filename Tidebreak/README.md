@@ -1,6 +1,6 @@
 # 浪间齐射 · TIDEBREAK 8.0
 
-课程项目名为 **《浪间齐射》——基于 Java 的 Android 像素海战游戏**，选题三「自定义游戏」。
+**Individual Project · 选题三「自定义游戏」**
 
 Java 横屏海战，Android 与桌面版共用航行、炮术、绘制和立体声混音逻辑。首次点击「扬帆起航」会进入操作介绍。主页还可以直接进入没有敌舰和时限的「萤潮寻宝」。
 
@@ -84,7 +84,7 @@ Java 横屏海战，Android 与桌面版共用航行、炮术、绘制和立体�
 
 ## 本地运行与验证
 
-本机在项目根目录双击 `试玩游戏.command` 运行桌面版，双击 `重新构建.command` 更新 `试玩版/Tidebreak-v8.apk` 和 `试玩版/Tidebreak-v8.jar`。本机优先使用根目录 `.tools` 中的环境。其他电脑使用已配置的 Java 和 Android SDK。Android Studio 打开 `Tidebreak` 目录，使用 JDK 17、SDK 35、Build Tools 34.0.0 和项目内的 Gradle Wrapper。最低 Android 7.0。
+Android Studio 打开含有 `settings.gradle` 的本目录。它在仓库中叫 `Tidebreak`，在完整离线包中叫 `Source`。使用 JDK 17、Android SDK 35、Build Tools 34.0.0 和项目内的 Gradle Wrapper。最低 Android 7.0。
 
 也可以在本目录使用以下命令。
 
@@ -95,7 +95,23 @@ sh desktop/build.sh --test
 java -jar build/Tidebreak.jar
 ```
 
-在专用测试设备上执行 `./gradlew installDebug installDebugAndroidTest`，再执行 `adb shell am instrument -w io.tidebreak.test/io.tidebreak.VoyageTest`，可验证从首页到三关通关及打捞返港的流程。测试会操作触屏并写入进度，普通 APK 不含测试驾驶逻辑。加 `-e tour yes` 验证音量拖动、切换语言、暂停中看片和海域预览，加 `-e english yes` 用英语开始。用 `-e openings yes` 单独检查从完整播放、切换片头到跳过返回的过程。使用全新测试存档，加 `-e arrival yes` 会让默认正片自然结束，再按主界面按钮进入游戏。加 `-e gameplay yes` 可走完中英切换、设置、选片、教学、暂停、三关、选海域和夜航返港的连续试玩。仅在需要导出音频时给 instrumentation 加 `-e capture yes`。测试会把游戏混音写入应用私有目录的 `files/mix.pcm`，格式为 48 kHz、双声道、16 位小端有符号 PCM。日志中的 `pcmStartNs` 是设备开机以来的首块混音时间，`pcmHalfSecondsMs` 是每半秒音频对应的设备相对毫秒数，可用于和录屏对时。常规运行不会录音。
+在专用模拟器上运行触控测试。测试会写入游戏进度，普通玩家使用的 APK 不含自动操作逻辑。
+
+```sh
+./gradlew installDebug installDebugAndroidTest
+adb shell am instrument -w -e gameplay yes io.tidebreak.test/io.tidebreak.VoyageTest
+```
+
+| 运行参数 | 测试范围 |
+| --- | --- |
+| 不带参数 | 教程、暂停、三关、记录和打捞返港 |
+| `-e gameplay yes` | 通关录像使用的触控方案。不同蓄力时间、瞄准修正、两艇救援及额外夜航 |
+| `-e tour yes` | 音量拖动、语言切换、暂停中看片和海域预览 |
+| `-e english yes` | 使用英文开始 |
+| `-e openings yes` | 完整播放、切换片头和跳过返回 |
+| `-e arrival yes` | 从新存档开始，验证默认正片与可操作主页的衔接 |
+
+仅在导出音频时追加 `-e capture yes`。测试会把游戏混音写入应用私有目录的 `files/mix.pcm`，格式为 48 kHz、双声道、16 位小端有符号 PCM。日志中的 `pcmStartNs` 是设备开机以来的首块混音时间，`pcmHalfSecondsMs` 是每半秒音频对应的设备相对毫秒数，可用于和录屏对时。常规运行不会录音。
 
 `sh tests/check.sh` 测试菜单、通关、失败重试、存档、摇杆、炮弹、海浪、镜头及离线音频混合，包含 60 种救生艇布置下的两种接艇顺序。可加 `--balance` 运行 300 局固定种子的模拟。模式 0 只射击不航行，因此不会在救援关完成任务。其余模式测试不同的预判误差和蓄瞄时间。模拟结果只用于比较参数。
 
@@ -115,4 +131,4 @@ java -jar build/Tidebreak.jar
 - `Mission` 定义目标、时间、出场对象、胜利判定与说明。`Dive` 管理夜航打捞。`Lagoon` 管理鱼群、海草、水母及接触后发光。
 - `Renderer` 与 `NightView` 通过 `Surface` 绘制。`MainActivity` 和 `desktop/Desktop` 分别接入 Android Canvas 和 Swing。资源名与海图索引集中在 `Surface`。
 - 美术和音效已随源码提供。运行 `sh art/build.sh` 可用 JDK 17 重新生成美术，并用 Python 3 标准库检查战斗和环境音效。舰船、旗面、海床、灯塔、宝物和特效均由项目内的生成程序绘制。
-- Git 标签 `v1.0.0` 保存自动射击版，`v2.0.0` 保存双摇杆版，`v3.0.0` 保存固定镜头、重炮与夜航版，`v4.0.0` 保存扩展海域、船体受浪和立体声版，`v5.0.0` 保存双语界面与三款开场，`v6.0.0` 保存《风暴归航》与主菜单衔接版，`v7.0.0` 保存《浪间齐射》新标题、双语像素界面与《四海航迹》。试玩文件和历史交付物保留在仓库外的本地目录。
+- Git 标签 `v1.0.0` 保存自动射击版，`v2.0.0` 保存双摇杆版，`v3.0.0` 保存固定镜头、重炮与夜航版，`v4.0.0` 保存扩展海域、船体受浪和立体声版，`v5.0.0` 保存双语界面与三款开场，`v6.0.0` 保存《风暴归航》与主菜单衔接版，`v7.0.0` 保存《浪间齐射》新标题、双语像素界面与《四海航迹》。`v8.0.0` 是 36 秒开场版，`v8.0.1` 更新验收页、通关录像和测试输入。

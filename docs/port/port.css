@@ -1,0 +1,311 @@
+@font-face {
+  font-family: Tide;
+  font-weight: 700;
+  src: url("Harbor.ttf") format("truetype");
+}
+:root {
+  --ink: #0b2434;
+  --teal: #114356;
+  --cream: #fff2cd;
+  --sun: #ffca61;
+  --paper: #fff4d8;
+  --mint: #70f2da;
+  --cut: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+  color: var(--ink);
+  font: 700 18px/1.4 Tide, "PingFang SC", sans-serif;
+  font-synthesis: none;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, dl, dd { margin: 0 }
+body { background: #eeb77c; min-height: 100vh; min-height: 100dvh }
+button, a, select {
+  font: inherit; color: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; text-decoration: none;
+  touch-action: manipulation;
+}
+button { border: 0; padding: 0; background: none }
+button, .key { user-select: none }
+button:focus-visible, a:focus-visible, select:focus-visible, video:focus-visible { outline: 3px solid #b74718; outline-offset: 3px }
+img, canvas, .glyph, .callsign span { image-rendering: pixelated }
+img, canvas { display: block }
+[hidden] { display: none !important }
+#harbor {
+  position: fixed; top: 0; left: 0; height: 100%; width: 100%;
+  background: center / cover url("Source/app/src/main/assets/horizon.png");
+}
+#home {
+  --x: 27%;
+  --logo: min(42vw, 73vh, 660px);
+  --bar: clamp(46px, min(5.25vw, 8.9vh), 84px);
+  --gap: clamp(12px, 2vh, 22px);
+  position: relative; width: 100%; height: 100vh; height: 100dvh; min-height: 350px;
+}
+.tools {
+  position: absolute; z-index: 1; top: max(20px, env(safe-area-inset-top));
+  right: max(28px, env(safe-area-inset-right)); display: flex; gap: 12px;
+}
+.brand, .menu { position: absolute; left: var(--x); transform: translateX(-50%) }
+.brand { width: var(--logo); bottom: 55.5% }
+.brand h1 img { width: 100%; height: auto }
+.callsign { display: flex; margin: 3.5% auto 0; gap: 4%; align-items: center; justify-content: center }
+.callsign span {
+  width: 42%; aspect-ratio: 100/26;
+  background: url("Source/app/src/main/assets/callsign.png") top/100% auto no-repeat;
+}
+.rule {
+  width: 14%; height: 3px; display: flex; position: relative;
+  align-items: center; justify-content: center; background: #ffcd71; box-shadow: 0 2px 0 #843f29;
+}
+.rule::before {
+  content: ""; width: calc(var(--logo) * .019); aspect-ratio: 1;
+  background: var(--sun); border: 3px solid var(--ink);
+  transform: rotate(45deg); box-shadow: 0 0 0 2px #ffde92;
+}
+.menu {
+  width: min(36vw, 64vh, 530px); top: 51%; display: grid; grid-template-columns: 100%;
+  justify-items: stretch; gap: var(--gap);
+}
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 1vw, 18px) }
+.glyph {
+  flex: none; height: 1.32em; width: 1.32em; display: inline-block;
+  background: url("Source/app/src/main/assets/sigils.png") no-repeat;
+  background-size: 800% 900%; background-position: calc(var(--col,0) * 100% / 7) calc((var(--row,0) + var(--bank,0) * 3) * 12.5%);
+}
+.clock { --col: 7 } .medal { --col: 0 } .wheel { --col: 1 } .globe { --col: 3 } .book { --col: 4 }
+.film { --col: 6 } .anchor { --row: 1; --col: 1 } .flag { --row: 1; --col: 3 }
+.retry { --row: 2; --col: 1 } .ship { --row: 2; --col: 2 } .target { --row: 2; --col: 3 }
+.pause { --row: 2; --col: 4 } .cross { --row: 2; --col: 5 } .play { --row: 2; --col: 6 }
+.waves { --row: 2; --col: 7 }
+.key {
+  --face: #103e50; --edge: #568293; --top: #356175; --foot: #082334;
+  display: flex; align-items: center; justify-content: center; gap: .46em;
+  color: #f3fffb; line-height: 1.1; min-width: 0; white-space: nowrap;
+  height: var(--bar,56px); padding: 0 14px 3px; isolation: isolate;
+  position: relative; font-size: clamp(17px, min(1.8vw, 3.1vh), 29px);
+  filter: drop-shadow(0 4px 0 #091f2cc9); transition: transform .1s;
+}
+.key::before, .key::after {
+  content: ""; position: absolute; inset: 0; z-index: -2; clip-path: var(--cut); background: #071c2b;
+}
+.key::after {
+  inset: 3px; z-index: -1; background: var(--face);
+  box-shadow: inset 0 -5px var(--foot), inset 0 0 0 2px var(--edge), inset 0 5px var(--top);
+}
+.key.gold { --face: var(--sun); --edge: #ffea9f; --top: #ffdc82; --foot: #c47b3d; color: #092637; --bank: 1 }
+.key.small { font-size: clamp(16px, 1.45vw, 22px); height: clamp(44px, 4.4vw, 56px) }
+.key.small:has(i:only-child) { aspect-ratio: 1; padding: 0 0 3px }
+#watch { height: calc(var(--bar) * 1.15); font-size: clamp(20px, min(2.25vw, 3.8vh), 36px) }
+.key time { font-size: .8em; opacity: .86 }
+.key.trailer {
+  justify-self: center; --face: #162c3bdb; --edge: #ad8250; --foot: #6c4a34; --top: #4e5044;
+  margin-top: 3px; font-size: clamp(16px, min(1.6vw, 2.7vh), 24px); height: calc(var(--bar) * .87);
+  padding-inline: 1em; color: var(--cream);
+}
+.key:focus-visible { outline: none; filter: drop-shadow(0 3px var(--ink)) drop-shadow(0 0 5px white) }
+.key:focus-visible::after { box-shadow: inset 0 0 0 4px var(--mint), inset 0 -6px var(--foot) }
+@media (hover:hover) {
+  .key:hover { transform: translateY(-2px); --edge: var(--mint); --top: #437a80 }
+  .key.gold:hover { --face: #ffda75; --edge: #fffbd0; --top: #ffea9f }
+}
+.key:active { transform: translateY(4px); filter: none }
+noscript aside { position: absolute; bottom: 4px; padding: 12px; background: var(--paper) }
+noscript a { text-decoration: underline }
+/* The open logbook uses the sails' warm paper and the same corner steps as the game's menus. */
+dialog {
+  --pad: clamp(14px, 2.1vw, 28px);
+  width: min(690px, 95vw); max-width: 96vw; max-height: 94vh; max-height: 94dvh;
+  padding: var(--pad); overflow: auto; overscroll-behavior: contain;
+  border: 4px solid var(--ink); outline: 0; background: var(--paper); color: var(--ink);
+  box-shadow: inset 0 0 0 3px #bd8243, inset 0 0 0 6px #ffe19b, 0 6px 0 #091f2d, 0 15px 35px #061f3544;
+}
+dialog::backdrop { background: #101e2c91 }
+dialog header, dialog footer, .terminal, .toggle, .reward, .source a, h2, dt, label {
+  display: flex; align-items: center; gap: .6em;
+}
+dialog header { padding-bottom: .6em; border-bottom: 2px solid #d6aa67; margin-bottom: 1em }
+h2 { font-size: clamp(21px, 3vw, 29px); margin-right: auto; gap: .42em }
+h2 .glyph { filter: drop-shadow(1px 0 var(--ink)) drop-shadow(-1px 0 var(--ink)) drop-shadow(0 2px var(--ink)) drop-shadow(0 -1px var(--ink)) }
+dialog .key.small { height: 43px; font-size: 17px }
+dialog .key { font-size: 20px }
+dialog footer { justify-content: space-between; font-size: 16px; color: #694524 }
+dialog a:not(.key), #copy { color: #00595b; text-decoration: underline; text-underline-offset: 4px }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; padding-inline: 6px }
+.choices section { text-align: center }
+.choices h3 { font-size: 22px; line-height: 1.7 }
+.choices p { font-size: 16px; color: #614129; margin: 3px 0 12px }
+.terminal { justify-content: center; flex-wrap: wrap; margin: 22px auto; font-size: 16px }
+.terminal code { background: #f6dfaf; padding: 4px 9px; font: 600 14px/1.4 monospace; user-select: all }
+.source { padding: 13px 5px 0; border-top: 2px solid #dab372; flex-wrap: wrap }
+.source a { font-size: 19px }
+.source .flag { --bank: 1 }
+#guidePanel { width: min(836px, 96vw) }
+.route { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px }
+.route button { background: #fffbeb; border: 2px solid #986636; padding-bottom: 8px; font-size: 16px }
+.route button:hover { border-color: #0b746f; box-shadow: 0 3px #0b746f }
+.route strong { display: block; font-size: 21px; color: #0b5160; margin: 5px 0 2px }
+.vista { position: relative; display: block; background: #0e506a }
+.vista canvas { width: 100%; height: auto }
+.vista em { position: absolute; top: 6px; left: 6px; font-style: normal; padding: 1px 6px; background: #072134; color: var(--sun) }
+.reward { justify-content: center; margin: 14px 0; font-size: 17px }
+.toggle { justify-content: center; margin: 12px 0; gap: 0; font-size: 17px }
+.toggle button { padding: 7px 18px; background: #f1dbab; border-bottom: 3px solid #ba8748 }
+.toggle [aria-pressed="true"] { background: var(--teal); color: white; border-color: #047475 }
+.controls { display: grid; grid-template-columns: .86fr 1.14fr; gap: 12px 18px; padding: 10px 8px 15px }
+.controls div { display: flex; gap: .7em; align-items: center; font-size: 17px }
+
+.controls dt { color: #126268; flex: none; gap: .35em }
+.controls .glyph { --bank: 1 }
+.controls:not(.keyboard) dd + dd, .keyboard dd:first-of-type { display: none }
+#guidePanel footer { border-top: 2px solid #ddb472; padding-top: 11px; justify-content: center }
+#theater { width: min(1180px, 95vw, (94dvh - 245px) * 1.977 + 44px); min-width: min(95vw, 660px); --pad: clamp(12px, 1.45vw, 20px) }
+#theater header { margin: 0; border: none; padding-bottom: 14px }
+#direct { font-size: 15px; margin-right: 5px }
+#theater.trailer-mode { width: min(1200px, 95vw, (100dvh - 158px) * 1.778 + 48px) }
+.screen { background: #081a25; display: grid; place-items: center }
+video { display: block; width: 100%; max-height: 67vh; max-height: 67dvh; aspect-ratio: 1424/720 }
+.trailer-mode video { aspect-ratio: 16/9; max-height: 78vh; max-height: 78dvh }
+video::cue { font: 500 clamp(14px, 1.5vw, 24px)/1.45 sans-serif; color: white; background: #061828e6 }
+.chapters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 14px 0 8px }
+.chapters button {
+  min-height: 42px; font-size: clamp(15px, 1.36vw, 18px); padding: 4px; background: #f4dfa9;
+  border-bottom: 3px solid #c09254; color: #48331f;
+}
+.chapters button time { font-size: .84em; margin-right: .65em }
+.chapters button:is(:hover,:focus-visible) { background: var(--sun) }
+.chapters button[aria-current] { background: var(--teal); color: white; border-color: #0e867c }
+.chapters button[aria-current] time { color: var(--sun) }
+#walkControls small { font-size: 15px }
+#walkControls label { flex: none; gap: 6px }
+select { appearance: auto; padding: 4px; border: 1px solid #ba8748; background: #fff9ea; color: var(--ink) }
+/* Keep text away from the low sun and the bow on narrower displays. */
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 4/3) {
+  #home { --x: 27%; --logo: 46vw }
+  .menu { width: 41vw }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  #home { --bar: clamp(40px, 10.1vh, 58px); --gap: 10px; --logo: min(42vw, 69vh) }
+  .brand { bottom: 57% }
+  .menu { width: min(42vw, 77vh); top: 48% }
+  .tools { top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)) }
+  .key { font-size: 16px; padding-inline: 9px }
+  .key.small { height: 40px; font-size: 16px }
+  .key.trailer { margin-top: 0; min-height: 36px }
+  #watch { font-size: 19px }
+  dialog { --pad: 12px }
+  #theater { width: min(95vw, 1010px); min-width: 0 }
+  #theater header { padding-bottom: 6px }
+  #theater:not(.trailer-mode)[open] { display: grid; grid-template-columns: 1.7fr 1fr; gap: 3px 12px }
+  #theater:not(.trailer-mode) header { grid-column: 1/-1 }
+  #theater.trailer-mode video { max-height: 64dvh }
+  .chapters { grid-template-columns: repeat(2,1fr); margin: 0 0 7px; gap: 5px }
+  .chapters button { font-size: 14px; min-height: 33px; line-height: 1.12 }
+  .chapters button time { display: block; margin: 0 auto 3px }
+  #walkControls footer { flex-wrap: wrap }
+  #walkControls small { font-size: 12px }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 620px) and (min-height: 510px) {
+  #home { --x: 50%; --logo: min(83vw, 49vh, 540px); --gap: clamp(10px, 1.6vh, 16px); --bar: clamp(41px, 6.85vh, 77px); min-height: 500px }
+  .tools { top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); gap: 8px }
+  .tools .key { height: 39px; font-size: 16px }
+  .brand { top: max(10%, 59px); bottom: auto }
+  .menu { top: auto; bottom: max(5.3%, calc(env(safe-area-inset-bottom) + 12px)); width: min(84vw, 480px) }
+  .pair { gap: 10px }
+  .key { font-size: clamp(17px, 4.5vw, 25px); padding-inline: 9px }
+  .key.trailer { font-size: clamp(16px, 4.5vw, 21px); margin-top: 0 }
+  #watch { font-size: clamp(21px, 5.7vw, 28px) }
+}
+@media (max-width: 760px) {
+  dialog { font-size: 16px }
+  .route { gap: 6px }
+  .route button { font-size: 15px }
+  .route strong { font-size: 18px }
+  .controls { grid-template-columns: 1fr; gap: 10px; padding: 6px 4px 14px }
+  .controls div { align-items: center; justify-content: space-between }
+
+  .controls dd { text-align: right }
+  .choices { gap: 12px }
+  .choices .key { font-size: 17px }
+}
+@media (max-width: 670px) and (min-height: 510px), (max-aspect-ratio: 1/1) and (max-width: 740px) {
+  .chapters { grid-template-columns: repeat(2, 1fr); margin-top: 10px; gap: 6px }
+  .chapters button { min-height: 45px; font-size: 16px }
+  #walkControls footer { flex-wrap: wrap-reverse; gap: 8px }
+  #walkControls small { font-size: 14px }
+  #walkControls label { font-size: 16px; margin-left: auto }
+}
+@media (max-width: 570px) {
+  .choices { display: flex; flex-direction: column; gap: 19px; padding: 0 4px }
+  .choices section { display: grid; grid-template-columns: 74px auto; align-items: center; column-gap: 10px; text-align: left }
+  .choices svg { grid-row: span 2 }
+  .choices h3 { font-size: 19px; line-height: 1.3 }
+  .choices p { margin: 2px 0 0; font-size: 15px }
+  .choices .key { grid-column: 1/-1; margin-top: 8px; height: 48px; font-size: 18px }
+  .terminal { margin: 14px auto; gap: 6px }
+  .terminal span { width: 100%; text-align: center }
+  .terminal code { font-size: 13px }
+  .source { font-size: 14px; justify-content: center; gap: 6px }
+  .source a { font-size: 17px }
+  .route { display: flex; flex-direction: column }
+  .route button { display: grid; grid-template-columns: 33% 1fr; column-gap: 12px; text-align: left; padding: 0 0 3px; align-items: center }
+  .route strong { font-size: 17px; line-height: 1.12 }
+  .vista { grid-row: span 2; height: 100%; margin-bottom: -3px }
+  .vista canvas { height: 100%; object-fit: cover }
+  .vista em { top: 0; left: 0; font-size: 12px; padding: 0 3px }
+  .reward, .toggle, .controls div, #guidePanel footer { font-size: 15px }
+  .toggle { margin: 6px 0; font-size: 16px }
+  .reward { margin: 10px 0 }
+  .toggle button { padding: 7px 11px }
+  h2 { font-size: 19px }
+  #direct { font-size: 14px }
+  dialog header { gap: 6px; margin-bottom: 10px }
+}
+@media (max-width: 370px) {
+  .pair .key { gap: 5px; font-size: 15px }
+  .menu { width: 90vw }
+  #movieTitle { font-size: 17px }
+  #movieTitle i { display: none }
+  .chapters button { font-size: 14px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .key { transition: none }
+}
+#extract {
+  position: fixed; left: 0; right: 0; bottom: 0; text-align: center;
+  padding: 10px; font-size: 16px; background: var(--paper); color: var(--ink)
+}
+
+.vista::after {
+  content: ""; display: block; position: absolute; right: 6px; bottom: 5px;
+  width: 23px; height: 20px; background: #0b2639; clip-path: polygon(0 0,100% 0,100% 100%,0 100%);
+  opacity: .84;
+}
+.vista::before {
+  content: ""; display: block; position: absolute; right: 13px; bottom: 10px;
+  z-index: 1; border-left: 8px solid var(--sun); border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+}
+#guidePanel footer, .controls dd, .reward, .route button { text-wrap: balance }
+@media (max-width: 570px) {
+  .vista::before, .vista::after { display: none }
+  .route button::after {
+    content: ""; border-left: 8px solid #155368; border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+    grid-row: 1/3; grid-column: 3; margin-right: 9px;
+  }
+  .route button { grid-template-columns: 33% 1fr auto; column-gap: 8px }
+}
+@media (max-width: 350px), (max-height: 520px) {
+  #theater header { margin: 0; padding-bottom: 8px }
+  .chapters button { font-size: 14px }
+}
+
+#caption {
+  display: grid; align-items: center; text-align: center; min-height: 3.1em;
+  background: var(--teal); color: white; font: 500 14px/1.35 system-ui,sans-serif; padding: 4px 9px;
+  text-wrap: balance;
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  #theater:not(.trailer-mode) .screen { grid-column: 1; grid-row: 2 }
+  #theater:not(.trailer-mode) #walkControls { grid-column: 2; grid-row: 2 / 4; align-self: center }
+  #theater:not(.trailer-mode) #caption { grid-column: 1; grid-row: 3 }
+  #theater:not(.trailer-mode):has(#caption:not([hidden])) video { max-height: min(53dvh, 36vw) }
+  #theater:not(.trailer-mode):has(#caption:not([hidden])) .screen { align-self: end }
+}

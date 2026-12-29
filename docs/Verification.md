@@ -1,36 +1,41 @@
-# 浪间齐射 V8 · 验收记录
+# 浪间齐射 · 验收记录
 
-本页对应 [v8.0.0](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.0)。完整包解压后直接打开根目录的 `index.html`，或分别运行 APK 和通关录像。课程选择自定义游戏，主线依次完成三项任务。夜航与动画可独立查看。
+[完整离线包](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.zip) · [版本 v8.0.1](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.1) · [English](English.md)
 
-## 复现主线
+课程选题三要求可运行的应用、明确的获胜条件和操作介绍。手机安装 `Game/Tidebreak.apk`，或在 `Game` 目录使用 Java 17 执行 `java -jar Tidebreak.jar`。解压后打开 `index.html` 可以查看相同的操作、关卡与通关章节。
 
-| 观察点 | 验证方法 | 本次连续录像 |
+## 通关录像
+
+| 章节 | 检查内容 | 这局的结果 |
 | --- | --- | --- |
-| 可运行程序 | 安装 APK，点击画面跳过片头，在港口切换语言、打开设置 | 00:00 进入港口 |
-| 操作介绍 | 首次选择「扬帆起航」或点「航海手册」，查看操舵、瞄准、风浪和海图 | 00:10 开始四页教学 |
-| 关卡一 | 暂停并继续，击沉巡逻艇 | 00:22 开始，2 轮齐射，5 发命中，耐久 100 |
-| 关卡二 | 靠近两艘小艇并带回灯塔 | 00:37 开始，0 轮齐射，耐久 90 |
-| 关卡三 | 击沉紫帆旗舰 | 01:04 开始，6 轮齐射，16 发命中，耐久 86 |
-| 明确通关 | 结算页显示「三片海域全部通关」，返回海图可查看记录 | 01:23 总结算，01:25 海图，合计 9/9 |
-| 可选夜航 | 停船打捞六分仪、珍珠和王冠，返回灯塔 | 01:31 进入夜航，01:55 查看藏品 |
+| 00:02 | 首次出航的教学 | 操舵与开炮、瞄准、越浪、海图 |
+| 00:14 | 击沉红帆巡逻艇 | 首轮蓄力 0.78 秒，命中 1 发。共 3 轮齐射、6 发命中 |
+| 00:27 | 拖带两艘救生艇到灯塔 | 0 轮齐射，两艇安全入港 |
+| 00:56 | 击沉紫帆旗舰 | 11 轮齐射、21 发命中，剩余耐久 14 |
+| 01:30 | 结算写明「三片海域全部通关」 | 3 + 3 + 2，共 8/9 枚勋章 |
+| 01:34 | 返港查看海图 | 三片海域均已解锁，可重玩 |
+| 01:39 | 可选夜航 | 找回六分仪、王冠和珍珠，带回港口 |
 
-录像取自 Android 15 模拟器，屏幕 1560 × 720。去除左侧 136 像素的系统安全边距，保留 1424 × 720 游戏区域。画面按正常速度连续录制，声音是游戏混音器输出，未录麦克风。中途未跳关。章节和可选字幕用于定位。关卡位置、战况和用时会随每一局变化。
+| 组成教学的四页之一 | 三关结算 |
+| :---: | :---: |
+| [![瞄准与齐射](media/guide.jpg)](media/guide.jpg) | [![三片海域全部通关](media/victory.jpg)](media/victory.jpg) |
 
-| 四页教学之一 | 额外夜航 |
-| --- | --- |
-| [![操舵与开炮](media/guide.jpg)](media/guide.jpg) | [![萤潮寻宝](media/night.jpg)](media/night.jpg) |
+**通关与满分独立。** 每关完成任务得一枚勋章，剩余耐久至少 60、用时不超过目标时间各再得一枚。耐久归零可重试。夜航独立于主线。
 
-## 运行和测试边界
+[Walkthrough.mp4](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Walkthrough.mp4) 来自 Android 15 模拟器，原屏 1560 × 720，去掉左边 136 像素安全区后保留 1424 × 720。画面以正常速度连续录制，保留界面和游戏内部混音。独立的 [VoyageTest](../Tidebreak/app/src/androidTest/java/io/tidebreak/VoyageTest.java) 通过触控事件操作游戏。[PracticeHelm](../Tidebreak/app/src/androidTest/java/io/tidebreak/PracticeHelm.java) 间隔修正航向和炮口，交替试射与长蓄力。每次运行会遇到不同的海况。测试程序不改伤害、血量、随机种子或胜利条件，也不在玩家 APK 内。
 
-- APK 为 Android 调试签名版本，应用 ID 为 `io.tidebreak`，最低 API 24。签名已通过 Android Build Tools 的 `apksigner verify`。正式验收无需安装任何测试工具。
-- [VoyageTest](../Tidebreak/app/src/androidTest/java/io/tidebreak/VoyageTest.java) 在单独的 instrumentation APK 中读取战况并发送触控事件。提交的游戏 APK 不包含该测试驾驶程序。手动游玩须自行掌舵、瞄准和射击。
-- [主线目标](../Tidebreak/app/src/main/java/io/tidebreak/Mission.java) 与 [页面切换、进度保存](../Tidebreak/app/src/main/java/io/tidebreak/Game.java) 分开实现。超时和耐久低于 60 只影响奖励，耐久归零才失败。首次进入教程的流程可在全新模拟器上复现；已有进度时直接打开「航海手册」即可。
-- 从独立的干净源码目录用 JDK 17 重建，APK 的 119 个条目和 JAR 的 186 个条目逐项比对，内容与发布文件一致。Android Lint 为 0 错误、1 条横屏限制警告。某些大屏设备可能留边。Android 验证使用模拟器，未覆盖实体机型。
-- 运行 `sh tests/check.sh` 通过 4,212 项游戏逻辑检查，并验证开场音效、静音和立体声。运行 `sh desktop/build.sh --test` 检查 640 组双语布局和 16,080 帧片头采样，16 次片尾与菜单交接共 9,112,608 个像素一致。
+旗舰战的 11 轮中有 3 轮满蓄力。01:01 和 01:23 两次浪峰打断蓄瞄。第二次之后的一轮全部打空，最后一轮命中三发。录像可选繁中、英文字幕。[Trailer.mp4](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Trailer.mp4) 为独立动画《四海航迹》，1080p60，36 秒。
 
-## 在专用测试设备上重跑
+## 测试范围
 
-在 `Tidebreak` 目录执行下列命令。回归测试会实际游玩并写入当前设备的游戏进度，建议使用新模拟器。录制时另加 `-e capture yes` 只复制内部 PCM，画面需单独录制。
+- 游戏使用原版 V8 的 APK 和 JAR。Android 包名为 `io.tidebreak`，课程调试签名，最低 API 24。已核验签名，Android Lint 有 1 条横屏限制警告，0 错误。部分大屏设备可能留边。安卓测试使用模拟器，未覆盖实体机型。
+- [游戏逻辑测试](../Tidebreak/tests/check.sh) 覆盖操作、关卡、存档、暂停和重试，另有音频检查。共通过 4,212 项游戏逻辑检查。
+- [桌面测试](../Tidebreak/desktop/build.sh) 检查 640 组双语布局、16,080 帧片头采样和 16 次片尾与菜单交接。
+- [离线验收页](port/README.md) 同时支持中英文、八个视频章节、可选字幕和触屏或键鼠操作提示。
+
+## 重跑
+
+从 `Tidebreak` 目录执行。触控测试会写入游戏进度，使用专用模拟器即可。只想手动试玩时直接安装 APK。
 
 ```sh
 ./gradlew assembleDebug lintDebug
@@ -40,4 +45,4 @@ sh desktop/build.sh --test
 adb shell am instrument -w -e gameplay yes io.tidebreak.test/io.tidebreak.VoyageTest
 ```
 
-独立动画可以用 `bash tests/films.sh zh showcase` 从程序导出，需要安装 FFmpeg。动画与录像的目的不同，操作流程与过关结果以通关录像为准。
+更多选项见[源码说明](../Tidebreak/README.md)。重新导出独立动画需安装 FFmpeg，并执行 `bash tests/films.sh zh showcase`。

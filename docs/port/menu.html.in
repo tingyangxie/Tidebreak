@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e7ae6e">
+  <title>浪间齐射 · Tidebreak</title>
+  <link rel="icon" href="Source/app/src/main/res/drawable-nodpi/crest.png">
+  <link rel="stylesheet" href="port.css">
+</head>
+<body>
+  <canvas id="harbor" aria-hidden="true"></canvas>
+  <main id="home">
+    <div class="tools">
+      <button id="motion" class="key small" aria-label="暂停海面动画" title="暂停海面动画"><i class="glyph pause"></i></button>
+      <button id="lang" class="key small" aria-label="English"><i class="glyph globe"></i><span>EN</span></button>
+    </div>
+    <div class="brand">
+      <h1><img alt="Tidebreak" width="214" height="46" src="Source/app/src/main/assets/wordmark.png"></h1>
+      <div class="callsign"><i class="rule"></i><span role="img" aria-label="浪间齐射"></span><i class="rule"></i></div>
+    </div>
+    <nav class="menu">
+      <a id="watch" class="key gold" href="Videos/Walkthrough.mp4">
+        <i class="glyph play"></i><b data-en="Walkthrough">通关演示</b><time data-duration>--:--</time>
+      </a>
+      <div class="pair">
+        <button class="key" id="launch"><i class="glyph anchor"></i><b data-en="Get game">运行游戏</b></button>
+        <button class="key" id="guide"><i class="glyph book"></i><b data-en="Field guide">航海手册</b></button>
+      </div>
+      <a class="key trailer" id="film" href="Videos/Trailer.mp4">
+        <i class="glyph film"></i><b data-en="Trailer">独立宣传片</b><time>00:36</time>
+      </a>
+    </nav>
+    <noscript><aside>请完整解压后打开首页。Extract the entire archive before opening this page.
+      <a href="Game/Tidebreak.apk">Android APK</a> · <a href="Game/Tidebreak.jar">Java 17 JAR</a> · <a href="Source/">源码 / Source</a>
+    </aside></noscript>
+  </main>
+  <dialog id="launchPanel" aria-labelledby="launchTitle">
+    <header><h2 id="launchTitle"><i class="glyph anchor"></i><span data-en="Get the game">运行游戏</span></h2>
+      <button class="key small close"><i class="glyph cross"></i></button></header>
+    <div class="choices">
+      <section>
+        <svg class="device" width="70" height="52" aria-hidden="true" viewBox="0 0 70 52" shape-rendering="crispEdges">
+          <path fill="#122c3c" d="M25 2h20v2h3v44h-3v2H25v-2h-3V4h3Z"/>
+          <path fill="#1c7276" d="M25 8h20v35H25Z"/><path fill="#55d4bd" d="M25 8h20v25H25Z"/>
+          <path fill="#fff1c8" d="M33 14h2v14h-7v-3h2v-4h2v-3h1Zm4 4h1v3h2v4h2v3h-5Z"/>
+          <path fill="#0b3d50" d="M27 30h16v2h-3v3H30v-2h-3Z"/>
+          <path fill="#ffbd53" d="M32 4h6v2h-6Zm1 41h4v2h-4Z"/>
+        </svg>
+        <h3>Android 7.0+</h3>
+        <p data-en="Install the APK on your phone">在安卓设备上安装</p>
+        <a class="key gold" href="Game/Tidebreak.apk" download="Tidebreak.apk"><i class="glyph ship"></i><span>Tidebreak.apk</span></a>
+      </section>
+      <section>
+        <svg class="device" width="70" height="52" aria-hidden="true" viewBox="0 0 70 52" shape-rendering="crispEdges">
+          <path fill="#122c3c" d="M8 6h54v3h3v33H5V9h3Zm-7 38h68v3h-5v2H6v-2H1Z"/>
+          <path fill="#55d4bd" d="M10 11h50v26H10Z"/><path fill="#1c7276" d="M10 29h50v8H10Z"/>
+          <path fill="#fff1c8" d="M33 14h2v12h-9v-3h3v-3h2v-3h2Zm4 3h2v3h2v3h3v3h-7Z"/>
+          <path fill="#0b3d50" d="M24 28h22v2h-3v2H27v-2h-3Z"/>
+          <path fill="#ffbd53" d="M28 44h14v2H28Z"/>
+        </svg>
+        <h3 data-en="Desktop · Java 17">电脑 · Java 17</h3>
+        <p>Windows / macOS / Linux</p>
+        <a class="key" href="Game/Tidebreak.jar" download="Tidebreak.jar"><i class="glyph ship"></i><span>Tidebreak.jar</span></a>
+      </section>
+    </div>
+    <div class="terminal"><span data-en="Run in Game/">在 Game 目录运行</span><code>java -jar Tidebreak.jar</code><button id="copy" data-en="Copy">复制</button></div>
+    <footer class="source">
+      <a href="Source/" target="_blank" rel="noopener" class="folder"><i class="glyph flag"></i><span data-en="Source code">项目源码</span></a>
+      <span>Android Studio · JDK 17 · SDK 35</span>
+    </footer>
+  </dialog>
+  <dialog id="guidePanel" aria-labelledby="guideTitle">
+    <header><h2 id="guideTitle"><i class="glyph book"></i><span data-en="Field guide">航海手册</span></h2>
+      <button class="key small close"><i class="glyph cross"></i></button></header>
+    <div class="route">
+      <button data-jump="reef"><span class="vista"><canvas width="224" height="98" aria-hidden="true"></canvas><em>01</em></span>
+        <strong data-en="Coral Bay">珊瑚浅湾</strong><span data-en="Sink the red patrol boat">击沉红帆巡逻艇</span></button>
+      <button data-jump="rescue"><span class="vista"><canvas width="224" height="98" aria-hidden="true"></canvas><em>02</em></span>
+        <strong data-en="Dusk Strait">暮色海峡</strong><span data-en="Tow both skiffs to port">拖带两艘小艇返港</span></button>
+      <button data-jump="storm"><span class="vista"><canvas width="224" height="98" aria-hidden="true"></canvas><em>03</em></span>
+        <strong data-en="Storm's Eye">风暴之眼</strong><span data-en="Sink the purple flagship">击沉紫帆旗舰</span></button>
+    </div>
+    <div class="reward"><i class="glyph medal"></i><span data-en="Clear all three to win. Medals are optional.">三关全胜即通关，勋章是额外奖励。</span></div>
+    <div class="toggle">
+      <button aria-pressed="true" data-input="touch" data-en="Touch">触屏</button>
+      <button aria-pressed="false" data-input="keyboard" data-en="Keyboard & mouse">键鼠</button>
+    </div>
+    <dl class="controls">
+      <div><dt><i class="glyph wheel"></i><span data-en="Steer">掌舵</span></dt>
+        <dd data-en="Left stick">左摇杆</dd><dd data-en="WASD / arrow keys">WASD / 方向键</dd></div>
+      <div><dt><i class="glyph target"></i><span data-en="Aim & fire">齐射</span></dt>
+        <dd data-en="Drag right stick, release to fire">拖右摇杆瞄准，松手开炮</dd><dd data-en="Hold left click to aim, release to fire">按住鼠标左键瞄准，松开射击</dd></div>
+      <div><dt><i class="glyph retry"></i><span data-en="Cancel">取消</span></dt>
+        <dd data-en="Return stick to center">右摇杆回中</dd><dd data-en="Right-click">鼠标右键</dd></div>
+      <div><dt><i class="glyph clock"></i><span data-en="Draw">蓄力</span></dt>
+        <dd data-en="0.36 s to fire · 2 s for full focus">0.36 秒可发射，约 2 秒蓄满</dd><dd data-en="0.36 s to fire · 2 s for full focus">0.36 秒可发射，约 2 秒蓄满</dd></div>
+      <div><dt><i class="glyph waves"></i><span data-en="Dash">冲刺</span></dt>
+        <dd data-en="Dash or double-tap left stick">冲刺键 / 双击左舵</dd><dd data-en="Space / Shift">空格 / Shift</dd></div>
+      <div><dt><i class="glyph pause"></i><span data-en="Pause">暂停</span></dt>
+        <dd data-en="Pause in the top right">右上角暂停键</dd><dd>Esc</dd></div>
+    </dl>
+    <footer data-en="Release on gold for a tighter salvo. If a wave interrupts, keep holding.">金色射界最准。遇浪打断时，继续按住。</footer>
+  </dialog>
+  <dialog id="theater" aria-labelledby="movieTitle">
+    <header><h2 id="movieTitle"><i class="glyph film"></i><span></span></h2>
+      <a id="direct" target="_blank" rel="noopener"><span data-en="Open MP4">打开 MP4</span></a>
+      <button class="key small close"><i class="glyph cross"></i></button></header>
+    <div class="screen">
+      <video id="video" controls playsinline preload="none"></video>
+    </div>
+    <p id="caption" aria-live="off" hidden></p>
+    <section id="walkControls">
+      <nav class="chapters"></nav>
+      <footer><small data-en="Android 15 emulator · Scripted touches">Android 15 模拟器 · 测试程序模拟触控</small>
+        <label><span data-en="Subtitles">字幕</span>
+          <select id="sub"><option value="" data-en="Off">关</option><option value="zh-Hant">繁體中文</option><option value="en">English</option></select>
+        </label>
+      </footer>
+    </section>
+  </dialog>
+  <script src="voyage.js"></script>
+  <script src="harbor.js"></script>
+  <script src="port.js"></script>
+</body>
+</html>
