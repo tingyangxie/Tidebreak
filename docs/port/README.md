@@ -1,6 +1,6 @@
 # 离线验收页
 
-[获取成品](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.zip) · [验收记录](../Verification.md)
+[获取成品](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.zip) · [验收记录](../Verification.md)
 
 解压后打开 `index.html`。右上角切换语言或暂停海面动画。选择「航海手册」可切换触屏和键鼠操作，点关卡图可直达录像。选择「运行游戏」可获取手机安装包、桌面版和源码。
 
@@ -13,7 +13,7 @@
 
 ## 重新打包
 
-在克隆的仓库根目录运行，需要 Git 与 Python 3.10+。把[本版发布页](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.1)的两个程序和两支视频放入同一个目录，文件名沿用上表。选一个新目录存放输出。
+在克隆的仓库根目录运行，需要 Git 与 Python 3.10+。把[本版发布页](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.2)的两个程序和两支视频放入同一个目录，文件名沿用上表。选一个新目录存放输出。
 
 ```sh
 python3 docs/port/package.py /path/to/artifacts /path/to/output

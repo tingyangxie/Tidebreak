@@ -7,19 +7,19 @@
 <p align="center">Steer with one thumb. Aim with the other. Can you rescue both skiffs without firing a shot?</p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.apk">Android 7.0+ · APK</a> ·
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.jar">Java 17 · JAR</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.apk">Android 7.0+ · APK</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.jar">Java 17 · JAR</a> ·
   <a href="../README.md">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.zip"><img src="brand/package-en.png" width="206" alt="Download Tidebreak.zip"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Walkthrough.mp4"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Trailer.mp4"><img src="brand/trailer-en.png" width="206" alt="Trailer 00:36"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.zip"><img src="brand/package-en.png" width="206" alt="Download Tidebreak.zip"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Walkthrough.mp4"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Trailer.mp4"><img src="brand/trailer-en.png" width="206" alt="Trailer 00:36"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Trailer.mp4">
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Trailer.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="media/harbor.jpg">
       <img src="media/under-sail.webp" width="100%" alt="Under Sail, silent preview. Sail out of port, fire across the swell, tow the skiffs and face the flagship.">
@@ -27,7 +27,7 @@
   </a>
 </p>
 
-**Offline review**　Extract [Tidebreak.zip](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.1/Tidebreak.zip), open `index.html` and select **EN**. Choose **Walkthrough → 01:30 All clear** to see the result or **Get game** to play.
+**Offline review**　Extract [Tidebreak.zip](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.zip), open `index.html` and select **EN**. Choose **Walkthrough → 01:30 All clear** to see the result or **Get game** to play.
 
 <h2><picture><source media="(max-width: 600px)" srcset="brand/seas-en-small.png"><img src="brand/seas-en.png" width="100%" alt="Three seas"></picture></h2>
 

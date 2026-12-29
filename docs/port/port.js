@@ -158,7 +158,10 @@
     updateTracks();
     play(at);
   }
+  // WebKit may select an in-band MP4 track after loadedmetadata, even when the
+  // reader chose subtitles off. Reconcile the choice on the first decoded frame.
   movie.addEventListener('loadedmetadata',updateTracks);
+  movie.addEventListener('loadeddata',updateTracks);
   movie.addEventListener('timeupdate',mark);
   movie.addEventListener('seeked',mark);
   movie.addEventListener('error',explain);
