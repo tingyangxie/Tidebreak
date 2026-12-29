@@ -10,19 +10,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Tidebreak.apk" title="Program/Tidebreak.apk">Android 7.0+ · APK</a> ·
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Tidebreak.jar" title="Program/Tidebreak.jar">Java 17 · JAR</a> ·
-  <a href="../README.md">简体中文</a>
+  <a href="https://tingyangxie.github.io/Tidebreak/?lang=en#play" title="Play now"><img src="brand/trial-en.png" width="206" alt="Play now"></a>
+  <a href="https://tingyangxie.github.io/Tidebreak/?lang=en#watch" title="Playthrough 02:15"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/XieTingyang_1230019461_Project.zip" title="解汀阳_1230019461_项目作业.zip"><img src="brand/package-en.png" width="206" alt="Download full project ZIP"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip" title="解汀阳_1230019461_项目作业.zip"><img src="brand/package-en.png" width="206" alt="Download the complete individual project ZIP"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Playthrough.mp4" title="Videos/完整通关演示.mp4"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Trailer.mp4" title="Videos/宣传片.mp4"><img src="brand/trailer-en.png" width="206" alt="Trailer 00:36"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/Tidebreak.apk" title="Android 7.0+ · Program/Tidebreak.apk">Android APK</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/Tidebreak.jar" title="Java 17 · Program/Tidebreak.jar">Desktop JAR</a> ·
+  <a href="https://tingyangxie.github.io/Tidebreak/?lang=en#film" title="Videos/宣传片.mp4">Trailer 00:36</a> ·
+  <a href="../README.md" title="简体中文">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Trailer.mp4" title="Videos/宣传片.mp4">
+  <a href="https://tingyangxie.github.io/Tidebreak/?lang=en#film" title="Videos/宣传片.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="media/harbor.jpg">
       <img src="media/under-sail.webp" width="100%" alt="Under Sail, silent preview. Sail out of port, fire across the swell, tow the skiffs and face the flagship.">
@@ -30,7 +31,7 @@
   </a>
 </p>
 
-**Offline review**　Extract the [project ZIP](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip), open `StartHere.html` and choose **EN**. Select **Playthrough → 01:30 All clear** for the result.
+**Play offline**　Extract the [full ZIP](https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/XieTingyang_1230019461_Project.zip), open `StartHere.html` and choose **EN → Play now**. [See the result at 01:30](https://tingyangxie.github.io/Tidebreak/?lang=en#clear).
 
 <h2><picture><source media="(max-width: 600px)" srcset="brand/seas-en-small.png"><img src="brand/seas-en.png" width="100%" alt="Three seas"></picture></h2>
 
@@ -54,7 +55,7 @@ The continuous recording comes from an Android 15 emulator. A [separate test app
 
 <h2><picture><source media="(max-width: 600px)" srcset="brand/controls-en-small.png"><img src="brand/controls-en.png" width="100%" alt="Controls"></picture></h2>
 
-Tap to skip the opening. Select **EN** and choose **Set sail** for the four-page tutorial. Reopen it from **Field guide**.
+In the browser, the first mission starts on your first input. You can return to the menu and resume until you reload or close the page. On Android and desktop, choose **EN → Set sail** for the four-page tutorial.
 
 | | Touch | Desktop |
 | --- | --- | --- |
@@ -76,6 +77,7 @@ In Android Studio, open `Code/` from the submission or [Tidebreak/](../Tidebreak
 ```sh
 cd Tidebreak                 # From a clone. In the extracted package, use Code instead.
 ./gradlew assembleDebug       # Windows uses gradlew.bat assembleDebug
+./gradlew -p web bundle      # Recompile the browser version (optional)
 sh tests/check.sh
 sh desktop/build.sh --test
 java -jar build/Tidebreak.jar
@@ -89,4 +91,4 @@ On macOS, double-click `试玩游戏.command` in the clone to play. Running `重
 
 </details>
 
-[Game manual](../Tidebreak/README.md) · [Verification](Verification.md) · [Art and fonts](../Tidebreak/art/INTERFACE.md) · [Audio credits](../Tidebreak/art/RECORDINGS.md) · [Offline package](port/README.md)
+[Game manual](../Tidebreak/README.md) · [Verification](Verification.md) · [Art and fonts](../Tidebreak/art/INTERFACE.md) · [Audio credits](../Tidebreak/art/RECORDINGS.md) · [Browser build](../Tidebreak/web/README.md) · [Packaging and deployment](port/README.md)

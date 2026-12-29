@@ -1,4 +1,4 @@
-"""Build the offline menu and a clean submission ZIP from tracked game source and four artifacts."""
+"""Build the standalone course ZIP or the matching static site for GitHub Pages."""
 import argparse
 import base64
 from pathlib import Path
@@ -11,6 +11,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GAME = ROOT / "Tidebreak"
 REPOSITORY = "https://github.com/tingyangxie/Tidebreak"
+VERSION = "v8.1.0"
+GITHUB_ZIP = "XieTingyang_1230019461_Project.zip"
+ASSETS = "app/src/main/assets"
+ICON = "app/src/main/res/drawable-nodpi/crest.png"
 ARCHIVE = "解汀阳_1230019461_项目作业.zip"
 FOLDER = "Tidebreak"
 ENTRY = "StartHere.html"
@@ -48,23 +52,99 @@ def source_paths():
         yield src, Path(SOURCE) / relative
 
 
-def index():
+def targets(online):
+    download = f"{REPOSITORY}/releases/download/{VERSION}/"
+    tree = f"{REPOSITORY}/tree/{VERSION}/Tidebreak"
+    values = {
+        "edition": "online" if online else "offline",
+        "entry": ENTRY, "game": PROGRAMS, "videos": VIDEOS, "source": SOURCE,
+        "repo": REPOSITORY, "repo_label": REPOSITORY.removeprefix("https://"),
+        "icon": "crest.png" if online else f"{SOURCE}/{ICON}",
+        "assets": "assets" if online else f"{SOURCE}/{ASSETS}",
+        "bundle": "Tidebreak.js" if online else f"{SOURCE}/web/Tidebreak.js",
+        "code_href": tree if online else f"{SOURCE}/",
+        "folder_link": download + GITHUB_ZIP if online else f"{SOURCE}/",
+        "folder_en": "Offline ZIP" if online else "Local · Code/",
+        "folder_zh": "完整提交包" if online else "本地源码 · Code/",
+        "source_link": tree if online else REPOSITORY,
+        "source_label": "GitHub",
+        "jar_help": "下载后双击 JAR" if online else "双击 Program/ 中的 JAR",
+        "jar_help_en": "Open the downloaded JAR" if online else "Open the JAR in Program/",
+        "jar_path": "在下载目录运行" if online else "在 Program 目录运行",
+        "jar_path_en": "In your download folder" if online else "Run in Program/",
+        "error_zh": "加载失败，请重试或下载完整提交包。" if online else "请完整解压，在浏览器中重新打开。",
+        "error_en": "Try again or download the offline ZIP." if online else "Extract the full ZIP and try again in a browser.",
+    }
+    for key, path in FILES.items():
+        name = Path(path).name
+        values[key + "_name"] = name
+        values[key] = path
+        if online:
+            values[key] = "videos/" + RELEASE_NAMES[key] if key in RELEASE_NAMES else download + name
+    return values
+
+
+def index(online=False):
     css = (HERE / "port.css").read_text(encoding="utf-8")
     font = base64.b64encode((HERE / "Harbor.ttf").read_bytes()).decode("ascii")
     css = css.replace('url("Harbor.ttf")', f'url("data:font/ttf;base64,{font}")')
     page = (HERE / "menu.html.in").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="port.css">', f"<style>\n{css}</style>")
-    for name in ("voyage", "harbor", "port"):
-        js = (HERE / (name + ".js")).read_text(encoding="utf-8")
+    for name in ("voyage", "harbor", "port", "browser"):
+        if name == "browser":
+            code = "\n".join((HERE / f"{s}.js").read_text(encoding="utf-8")
+                             for s in ("drawing", "sound", "controls"))
+            js = "(() => {\n" + code + "\n})();"
+        else:
+            js = (HERE / f"{name}.js").read_text(encoding="utf-8")
         page = page.replace(f'<script src="{name}.js"></script>', f"<script>\n{js}</script>")
-    paths = {
-        "entry": ENTRY, "game": PROGRAMS, "videos": VIDEOS, "source": SOURCE,
-        "repo": REPOSITORY, "repo_label": REPOSITORY.removeprefix("https://"),
-    }
-    for token, dest in FILES.items():
-        paths[token] = dest
-        paths[token + "_name"] = Path(dest).name
+    if online:
+        page = page.replace("</head>", '  <link rel="preload" as="script" href="{{bundle}}">\n</head>')
+    paths = targets(online)
     return re.sub(r"\{\{(\w+)\}\}", lambda m: paths[m[1]], page)
+
+
+def write_page(folder, online):
+    page = index(online)
+    paths = targets(online)
+    refs = set(re.findall(r'(?:src=|href=|url\()"([^"]+)"', page))
+    refs.add(paths["bundle"])
+    for ref in refs:
+        if ref.startswith("data:") or ref == REPOSITORY:
+            continue
+        if online and ref.startswith(REPOSITORY + "/"):
+            continue
+        if not (folder / ref).exists():
+            raise FileNotFoundError(ref)
+    (folder / ("index.html" if online else ENTRY)).write_text(page, encoding="utf-8", newline="\n")
+
+
+def build_pages(folder, streams):
+    """Create a standalone Pages tree without builds, source archives or private files."""
+    folder.mkdir(parents=True, exist_ok=False)
+    (folder / ".nojekyll").touch()
+    paths = targets(True)
+    for source, destination in [(GAME / ICON, paths["icon"]),
+                                (GAME / "web/Tidebreak.js", paths["bundle"]),
+                                (GAME / "web/LICENSE-TeaVM.txt", "licenses/TeaVM.txt"),
+                                (GAME / "art/RECORDINGS.md", "licenses/RECORDINGS.md"),
+                                (GAME / "art/recordings.tsv", "licenses/recordings.tsv")]:
+        dest = folder / destination
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, dest)
+    for source, _ in source_paths():
+        if source.parent == GAME / ASSETS and source.suffix in (".png", ".wav"):
+            (folder / "assets").mkdir(exist_ok=True)
+            shutil.copy2(source, folder / "assets" / source.name)
+        elif source.is_relative_to(GAME / ASSETS / "fonts") and source.suffix != ".ttf":
+            dest = folder / "licenses" / source.relative_to(GAME / ASSETS)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, dest)
+    (folder / "videos").mkdir()
+    for key, name in RELEASE_NAMES.items():
+        shutil.copy2(streams / name, folder / paths[key])
+    write_page(folder, True)
+    print(folder, "Pages site", sum(p.stat().st_size for p in folder.rglob("*") if p.is_file()), "bytes")
 
 
 def build(folder, artifacts, preview_only):
@@ -78,11 +158,7 @@ def build(folder, artifacts, preview_only):
             out = folder / rel
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, out)
-    page = index()
-    for target in re.findall(r'(?:src=|href=|url\()"([^"]+)"', page):
-        if target != REPOSITORY and not target.startswith("data:") and not (folder / target).exists():
-            raise FileNotFoundError(target)
-    (folder / ENTRY).write_text(page, encoding="utf-8", newline="\n")
+    write_page(folder, False)
 
 
 def compress(folder):
@@ -104,9 +180,14 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("artifacts", type=Path)
     p.add_argument("output", type=Path)
-    p.add_argument("--preview-only", action="store_true", help=f"Refresh only {ENTRY} in an existing preview")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--preview-only", action="store_true", help=f"Refresh only {ENTRY} in an existing preview")
+    mode.add_argument("--pages", action="store_true", help="Use the two web MP4s and write to a fresh site directory")
     args = p.parse_args()
-    target = args.output / FOLDER
-    build(target, args.artifacts, args.preview_only)
-    if not args.preview_only:
-        compress(target)
+    if args.pages:
+        build_pages(args.output, args.artifacts)
+    else:
+        target = args.output / FOLDER
+        build(target, args.artifacts, args.preview_only)
+        if not args.preview_only:
+            compress(target)

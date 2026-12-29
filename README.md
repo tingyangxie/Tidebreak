@@ -10,19 +10,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Tidebreak.apk" title="Program/Tidebreak.apk">Android 7.0+ · APK</a> ·
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Tidebreak.jar" title="Program/Tidebreak.jar">Java 17 · JAR</a> ·
-  <a href="docs/English.md">English</a>
+  <a href="https://tingyangxie.github.io/Tidebreak/#play" title="直接试玩"><img src="docs/brand/trial.png" width="206" alt="直接试玩"></a>
+  <a href="https://tingyangxie.github.io/Tidebreak/#watch" title="完整通关演示 02:15"><img src="docs/brand/play.png" width="206" alt="完整通关演示 02:15"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/XieTingyang_1230019461_Project.zip" title="解汀阳_1230019461_项目作业.zip"><img src="docs/brand/package.png" width="206" alt="下载完整提交包"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip" title="解汀阳_1230019461_项目作业.zip"><img src="docs/brand/package.png" width="206" alt="下载解汀阳_1230019461_项目作业.zip"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Playthrough.mp4" title="Videos/完整通关演示.mp4"><img src="docs/brand/play.png" width="206" alt="完整通关演示 02:15"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Trailer.mp4" title="Videos/宣传片.mp4"><img src="docs/brand/trailer.png" width="206" alt="宣传片 00:36"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/Tidebreak.apk" title="Android 7.0+ · Program/Tidebreak.apk">Android APK</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/Tidebreak.jar" title="Java 17 · Program/Tidebreak.jar">桌面 JAR</a> ·
+  <a href="https://tingyangxie.github.io/Tidebreak/#film" title="Videos/宣传片.mp4">宣传片 00:36</a> ·
+  <a href="docs/English.md" title="English">EN</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Trailer.mp4" title="Videos/宣传片.mp4">
+  <a href="https://tingyangxie.github.io/Tidebreak/#film" title="Videos/宣传片.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/harbor.jpg">
       <img src="docs/media/under-sail.webp" width="100%" alt="《四海航迹》静音预览。帆船离港，越浪齐射，拖带小艇，迎战旗舰。">
@@ -30,7 +31,7 @@
   </a>
 </p>
 
-**离线验收**　解压 [解汀阳_1230019461_项目作业.zip](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip)，打开 `StartHere.html`。点「完整通关演示」中的 **01:30 通关结算** 查看结果。
+**离线试玩**　解压[完整提交包](https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/XieTingyang_1230019461_Project.zip)，打开 `StartHere.html`，点「直接试玩」。[查看 01:30 通关结算](https://tingyangxie.github.io/Tidebreak/#clear)
 
 <h2><picture><source media="(max-width: 600px)" srcset="docs/brand/seas-small.png"><img src="docs/brand/seas.png" width="100%" alt="三片海域"></picture></h2>
 
@@ -54,7 +55,7 @@
 
 <h2><picture><source media="(max-width: 600px)" srcset="docs/brand/controls-small.png"><img src="docs/brand/controls.png" width="100%" alt="掌舵与开炮"></picture></h2>
 
-轻触跳过片头，首次点「扬帆起航」进入四页教程。之后可在「航海手册」重看。
+网页直接进入第一关，第一次操作才开始计时。返回首页可继续，刷新或关闭网页会重置进度。Android 和桌面版首次点「扬帆起航」进入四页教程。
 
 | | 触屏 | 键鼠 |
 | --- | --- | --- |
@@ -76,6 +77,7 @@
 ```sh
 cd Tidebreak                 # 在仓库根目录执行，提交包中进入 Code 目录
 ./gradlew assembleDebug      # Windows 使用 gradlew.bat assembleDebug
+./gradlew -p web bundle      # 仅重建网页版时需要
 sh tests/check.sh
 sh desktop/build.sh --test
 java -jar build/Tidebreak.jar
@@ -89,4 +91,4 @@ macOS 下可双击 `试玩游戏.command`。运行 `重新构建.command` 会在
 
 </details>
 
-[玩法与构建](Tidebreak/README.md) · [验收记录](docs/Verification.md) · [美术与字体](Tidebreak/art/INTERFACE.md) · [声音来源](Tidebreak/art/RECORDINGS.md) · [离线包制作](docs/port/README.md)
+[玩法与构建](Tidebreak/README.md) · [验收记录](docs/Verification.md) · [美术与字体](Tidebreak/art/INTERFACE.md) · [声音来源](Tidebreak/art/RECORDINGS.md) · [网页试玩](Tidebreak/web/README.md) · [打包与部署](docs/port/README.md)

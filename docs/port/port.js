@@ -3,6 +3,7 @@
   const all = q => Array.from(document.querySelectorAll(q));
   const dialog = $('#theater'), movie = $('#video'), subtitles = $('#sub');
   let english = false;
+  const online = document.documentElement.dataset.edition === 'online';
   const text = (cn, en) => english ? en : cn;
   const clock = seconds => [Math.floor(seconds/60), Math.floor(seconds%60)]
     .map(n => String(n).padStart(2,'0')).join(':');
@@ -50,6 +51,10 @@
       message.setAttribute('role','alert');
       document.body.append(message);
     }
+    if (online) {
+      message.textContent = text('资源加载失败，请刷新页面或下载完整提交包。', 'Refresh this page or download the offline ZIP.');
+      return;
+    }
     message.textContent = text('请完整解压，保留 {{game}}、{{videos}} 和 {{source}} 文件夹，再打开 {{entry}}。',
       'Extract the full ZIP. Keep {{game}}, {{videos}} and {{source}} beside {{entry}}.');
   }
@@ -82,6 +87,7 @@
     $('.controls').classList.toggle('keyboard', tab.dataset.input === 'keyboard');
     all('[data-input]').forEach(t => t.setAttribute('aria-pressed',String(t === tab)));
   });
+  if (matchMedia('(pointer: fine)').matches) $('[data-input="keyboard"]').click();
   let copyTimer;
   $('#copy').onclick = async () => {
     const cmd = $('.terminal code');
@@ -145,7 +151,14 @@
   function play(at) {
     movie.currentTime = at;
     mark();
-    movie.play().catch(() => movie.focus({preventScroll:true}));
+    // A README link may open in a new tab without a media gesture.
+    movie.play().catch(error => {
+      if (!dialog.open || error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError' && !movie.muted) {
+        movie.muted = true;
+        movie.play().catch(() => movie.focus({preventScroll:true}));
+      } else movie.focus({preventScroll:true});
+    });
   }
   function showFilm(isIntro, at = 0) {
     const src = isIntro ? $('#film').href : $('#watch').href;
@@ -169,11 +182,13 @@
   movie.addEventListener('seeked',mark);
   movie.addEventListener('error',explain);
   subtitles.onchange = updateTracks;
+  let resultLink = location.hash === '#clear';
   for (const id of ['watch','film']) {
     $('#' + id).onclick = event => {
       if (event.metaKey || event.shiftKey || event.ctrlKey || event.altKey) return;
       event.preventDefault();
-      showFilm(id === 'film');
+      showFilm(id === 'film', resultLink ? voyage.chapters.find(row => row[0] === 'clear')[1] : 0);
+      resultLink = false;
     };
   }
   all('[data-jump]').forEach(button => button.onclick = () => {

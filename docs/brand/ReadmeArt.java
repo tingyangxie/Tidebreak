@@ -157,7 +157,8 @@ public class ReadmeArt {
     for (int language = 0; language < 2; language++) {
       boolean en = language == 1;
       String tag = en ? "-en" : "";
-      button(9, "package" + tag, en ? "Full download" : "完整提交包", true);
+      button(18, "trial" + tag, en ? "Play now" : "直接试玩", true);
+      button(9, "package" + tag, en ? "Full download" : "完整提交包", false);
       button(22, "play" + tag, en ? "Playthrough  02:15" : "完整通关演示  02:15", false);
       button(6, "trailer" + tag, en ? "Trailer  00:36" : "宣传片  00:36", false);
       String[] titles =

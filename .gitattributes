@@ -1,0 +1,2 @@
+# Keep generated TeaVM output out of language counts and source diffs.
+Tidebreak/web/Tidebreak.js linguist-generated=true -diff

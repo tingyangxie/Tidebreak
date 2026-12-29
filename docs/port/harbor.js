@@ -11,7 +11,7 @@ const harbor = (() => {
     const img = new Image();
     img.onload = () => { art[name] = img; resolve(); };
     img.onerror = () => { document.body.classList.add('incomplete'); resolve(); };
-    img.src = '{{source}}/app/src/main/assets/' + name + '.png';
+    img.src = '{{assets}}/' + name + '.png';
   });
   const {sin, cos, min, max, round, floor, exp, abs, PI} = Math;
   let width, height, zoom, tx, ty, px, py, size;

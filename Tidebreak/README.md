@@ -1,13 +1,17 @@
-# 浪间齐射 · TIDEBREAK 8.0
+# 浪间齐射 · TIDEBREAK
 
 **解汀阳 Xie Tingyang**　·　`1230019461`<br>
 移動應用程序開發 · 个人项目作业 · `2609-CS210D2-2C4730`
 
-[github.com/tingyangxie/Tidebreak](https://github.com/tingyangxie/Tidebreak)
+[直接试玩](https://tingyangxie.github.io/Tidebreak/#play) · [完整通关演示](https://tingyangxie.github.io/Tidebreak/#watch) · [github.com/tingyangxie/Tidebreak](https://github.com/tingyangxie/Tidebreak)
 
 **Individual Project · 选题三「自定义游戏」**
 
-Java 横屏海战，Android 与桌面版共用航行、炮术、绘制和立体声混音逻辑。首次点击「扬帆起航」会进入操作介绍。主页还可以直接进入没有敌舰和时限的「萤潮寻宝」。
+击沉红帆巡逻艇、拖带两艘救生艇返港、击沉紫帆旗舰，三关全胜即通关。主页还可进入没有敌舰和时限的「萤潮寻宝」。
+
+**网页试玩**　打开[在线首页](https://tingyangxie.github.io/Tidebreak/)或完整解压后双击 `Tidebreak/StartHere.html`，点「直接试玩」。从第一关开始，首次操作才计时。「航海手册」里可查触屏和键鼠操作。返回首页后能继续本局，刷新或关闭网页会重置进度。
+
+**Android 和桌面版 · V8.0**　点「扬帆起航」首次进入四页教学。游戏在本机保存进度和设置。下文的片头、混音和存档说明以这两个版本为准。
 
 ## 港口和设置
 
@@ -97,10 +101,13 @@ Android Studio 打开含有 `settings.gradle` 的目录。仓库中是 `Tidebrea
 
 ```sh
 ./gradlew assembleDebug lintDebug
+./gradlew -p web bundle
 sh tests/check.sh --balance
 sh desktop/build.sh --test
 java -jar build/Tidebreak.jar
 ```
+
+第二行用于[重建网页脚本](web/README.md)。仅试玩或构建 Android 版时可跳过。
 
 在专用模拟器上运行触控测试。测试会写入游戏进度，普通玩家使用的 APK 不含自动操作逻辑。
 
@@ -139,3 +146,4 @@ adb shell am instrument -w -e gameplay yes io.tidebreak.test/io.tidebreak.Voyage
 - `Renderer` 与 `NightView` 通过 `Surface` 绘制。`MainActivity` 和 `desktop/Desktop` 分别接入 Android Canvas 和 Swing。资源名与海图索引集中在 `Surface`。
 - 美术和音效已随源码提供。运行 `sh art/build.sh` 可用 JDK 17 重新生成美术，并用 Python 3 标准库检查战斗和环境音效。舰船、旗面、海床、灯塔、宝物和特效均由项目内的生成程序绘制。
 - Git 标签 `v1.0.0` 保存自动射击版，`v2.0.0` 保存双摇杆版，`v3.0.0` 保存固定镜头、重炮与夜航版，`v4.0.0` 保存扩展海域、船体受浪和立体声版，`v5.0.0` 保存双语界面与三款开场，`v6.0.0` 保存《风暴归航》与主菜单衔接版，`v7.0.0` 保存《浪间齐射》新标题、双语像素界面与《四海航迹》。`v8.0.0` 是 36 秒开场版，`v8.0.1` 更新验收页、通关录像和测试输入，`v8.0.2` 修复 WebKit 自动显示额外字幕的问题，`v8.0.3` 加入课程署名，`v8.0.4` 统一文件命名，并加入公开仓库入口。
+- `v8.1.0` 加入浏览器试玩。在线与离线入口共用同一份游戏逻辑、图片和音效。

@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-edition="{{edition}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#e7ae6e">
   <title>浪间齐射 · 移動應用程序開發 · 个人项目作业</title>
   <meta name="author" content="解汀阳 Xie Tingyang">
-  <link rel="icon" href="{{source}}/app/src/main/res/drawable-nodpi/crest.png">
+  <link rel="icon" href="{{icon}}">
+  <meta name="description" content="浪间齐射 Tidebreak · 掌舵、瞄准、齐射。浏览器直接试玩，三片海域全胜即通关。">
   <link rel="stylesheet" href="port.css">
 </head>
 <body>
@@ -28,27 +29,32 @@
       <button id="lang" class="key small" aria-label="English"><i class="glyph globe"></i><span>EN</span></button>
     </div>
     <div class="brand">
-      <h1><img alt="Tidebreak" width="214" height="46" src="{{source}}/app/src/main/assets/wordmark.png"></h1>
+      <h1><img alt="Tidebreak" width="214" height="46" src="{{assets}}/wordmark.png"></h1>
       <div class="callsign"><i class="rule"></i><span role="img" aria-label="浪间齐射"></span><i class="rule"></i></div>
     </div>
     <nav class="menu">
-      <a id="watch" class="key gold" href="{{walkthrough}}" title="{{walkthrough_name}}">
-        <i class="glyph play"></i><b data-en="Playthrough">完整通关演示</b><time data-duration>--:--</time>
-      </a>
-      <div class="pair">
-        <button class="key" id="launch"><i class="glyph anchor"></i><b data-en="Get game">运行游戏</b></button>
-        <button class="key" id="guide"><i class="glyph book"></i><b data-en="Field guide">航海手册</b></button>
+      <button id="quick" class="key gold" aria-haspopup="dialog">
+        <i class="glyph ship"></i><b data-en="Play now">直接试玩</b>
+      </button>
+      <div class="pair reels">
+        <a id="watch" class="key" href="{{walkthrough}}" title="{{walkthrough_name}}">
+          <i class="glyph play"></i><b data-en="Playthrough">完整通关演示</b><time data-duration>--:--</time>
+        </a>
+        <a class="key" id="film" href="{{trailer}}" title="{{trailer_name}}">
+          <i class="glyph film"></i><b data-en="Trailer">宣传片</b><time>00:36</time>
+        </a>
       </div>
-      <a class="key trailer" id="film" href="{{trailer}}" title="{{trailer_name}}">
-        <i class="glyph film"></i><b data-en="Trailer">宣传片</b><time>00:36</time>
-      </a>
+      <div class="pair extras">
+        <button class="key" id="guide"><i class="glyph book"></i><b data-en="Field guide">航海手册</b></button>
+        <button class="key" id="launch"><i class="glyph anchor"></i><b data-en="Apps &amp; code">安装与源码</b></button>
+      </div>
     </nav>
-    <noscript><aside>请完整解压后打开首页。Extract the entire archive before opening this page.
-      <a href="{{apk}}">Android APK</a> · <a href="{{jar}}">Java 17 JAR</a> · <a href="{{source}}/">源码 / {{source}}</a>
+    <noscript><aside>请启用 JavaScript 试玩。Enable JavaScript to play.
+      <a href="{{apk}}">Android APK</a> · <a href="{{jar}}">Java 17 JAR</a> · <a href="{{code_href}}">源码 / Code</a>
     </aside></noscript>
   </main>
   <dialog id="launchPanel" aria-labelledby="launchTitle">
-    <header><h2 id="launchTitle"><i class="glyph anchor"></i><span data-en="Get the game">运行游戏</span></h2>
+    <header><h2 id="launchTitle"><i class="glyph anchor"></i><span data-en="Apps &amp; code">安装与源码</span></h2>
       <button class="key small close"><i class="glyph cross"></i></button></header>
     <div class="choices">
       <section>
@@ -60,7 +66,7 @@
           <path fill="#ffbd53" d="M32 4h6v2h-6Zm1 41h4v2h-4Z"/>
         </svg>
         <h3>Android 7.0+</h3>
-        <p data-en="Install the APK on your phone">在安卓设备上安装</p>
+        <p data-en="Install the APK on your phone">将 APK 传到手机安装</p>
         <a class="key gold" href="{{apk}}" download="{{apk_name}}"><i class="glyph ship"></i><span>{{apk_name}}</span></a>
       </section>
       <section>
@@ -71,15 +77,15 @@
           <path fill="#0b3d50" d="M24 28h22v2h-3v2H27v-2h-3Z"/>
           <path fill="#ffbd53" d="M28 44h14v2H28Z"/>
         </svg>
-        <h3 data-en="Desktop · Java 17">电脑 · Java 17</h3>
-        <p>Windows / macOS / Linux</p>
+        <h3 data-en="Desktop · Java 17+">电脑 · Java 17+</h3>
+        <p data-en="{{jar_help_en}}">{{jar_help}}</p>
         <a class="key" href="{{jar}}" download="{{jar_name}}"><i class="glyph ship"></i><span>{{jar_name}}</span></a>
       </section>
     </div>
-    <div class="terminal"><span data-en="Run in {{game}}/">在 {{game}} 目录运行</span><code>java -jar {{jar_name}}</code><button id="copy" data-en="Copy">复制</button></div>
+    <details class="launchDetails"><summary data-en="Run the desktop app from a terminal">如何用终端运行桌面版</summary><div class="terminal"><span data-en="{{jar_path_en}}">{{jar_path}}</span><code>java -jar {{jar_name}}</code><button id="copy" data-en="Copy">复制</button></div></details>
     <footer class="source">
-      <a href="{{source}}/" target="_blank" rel="noopener" class="folder"><i class="glyph flag"></i><span data-en="Local · {{source}}/">本地源码 · {{source}}/</span></a>
-      <a href="{{repo}}" target="_blank" rel="noopener noreferrer" title="{{repo}}">GitHub</a>
+      <a href="{{folder_link}}" target="_blank" rel="noopener" class="folder"><i class="glyph flag"></i><span data-en="{{folder_en}}">{{folder_zh}}</span></a>
+      <a href="{{source_link}}" target="_blank" rel="noopener noreferrer" title="{{source_link}}">{{source_label}}</a>
       <span>Android Studio · JDK 17 · SDK 35</span>
     </footer>
   </dialog>
@@ -132,8 +138,57 @@
       </footer>
     </section>
   </dialog>
+  <dialog id="trial" aria-label="浪间齐射">
+    <div id="viewport">
+      <div class="playbar">
+        <button class="return close" id="return">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2H5v2H3v2H1v4h2v2h2v2h2v-3H5V9h10V7H5V5h2Z"/></svg>
+          <span data-en="Back">返回</span>
+        </button>
+        <div class="instruction" id="desktopHelp">
+          <span><kbd>WASD</kbd> <span data-en="Steer">掌舵</span></span>
+          <span><kbd data-en="Hold LMB">按住左键</kbd> <span data-en="Aim &amp; release">瞄准，松手开炮</span></span>
+          <span class="extraHint"><kbd data-en="Space">空格</kbd> <span data-en="Dash">冲刺</span></span>
+        </div>
+        <div class="instruction" id="touchHelp" hidden>
+          <span><kbd data-en="Left">左摇杆</kbd> <span data-en="Steer">掌舵</span></span>
+          <span><kbd data-en="Right">右摇杆</kbd> <span data-en="Aim &amp; release">瞄准，松手开炮</span></span>
+        </div>
+        <div class="instruction" id="menuHelp" hidden></div>
+        <div class="toolsInGame">
+          <button class="icon" id="sound" aria-pressed="true">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1Z"/>
+              <path class="audible" d="M12 6h2v2h1v4h-1v2h-2v-2h1V8h-1zm3-3h2v2h1v2h1v6h-1v2h-1v2h-2v-2h1v-2h1V7h-1V5h-1z"/>
+              <path class="silent" d="M12 7h2v2h2V7h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2V9h-2Z"/>
+            </svg>
+          </button>
+          <button id="expand" class="icon" aria-pressed="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path class="expand" d="M2 2h6v2H4v4H2zm10 0h6v6h-2V4h-4zM2 12h2v4h4v2H2zm14 0h2v6h-6v-2h4Z"/>
+              <path class="shrink" d="M6 2h2v6H2V6h4zm6 0h2v4h4v2h-6zM2 12h6v6H6v-4H2zm10 0h6v2h-4v4h-2Z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="playfield">
+        <canvas id="board" tabindex="0" aria-label="浪间齐射"></canvas>
+        <div id="loading" role="status">
+          <i class="glyph ship"></i><p data-en="Setting sail…">正在出航…</p><progress id="loadingBar" max="30" aria-label="Loading"></progress>
+        </div>
+        <div id="cannotPlay" hidden role="alert">
+          <p data-en="{{error_en}}">{{error_zh}}</p>
+          <div>
+            <button id="tryAgain" class="key gold" data-en="Retry">重试</button>
+            <button id="fallback" class="key" data-en="Playthrough">完整通关演示</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
   <script src="voyage.js"></script>
   <script src="harbor.js"></script>
   <script src="port.js"></script>
+  <script src="browser.js"></script>
 </body>
 </html>

@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+    id 'org.teavm' version '0.17.1'
+}
+repositories { mavenCentral() }
+dependencies { implementation teavm.libs.jsoApis }
+sourceSets.main.java {
+    srcDirs = ['src', '../app/src/main/java']
+    exclude '**/MainActivity.java'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+teavm {
+    all { mainClass = 'io.tidebreak.Browser' }
+    js {
+        targetFileName = 'Tidebreak.js'
+        sourceMap = false
+        obfuscated = true
+    }
+}
+
+// Browser play uses the artwork and recordings already in the Android project.
+// Inline the two fonts so local-file browsing does not depend on font CORS rules.
+tasks.register('bundle', DefaultTask) {
+    dependsOn 'generateJavaScript'
+    def js = file('build/generated/teavm/js/Tidebreak.js')
+    def game = file('../app/src/main')
+    def names = new File(game, 'java/io/tidebreak/Surface.java')
+    def fonts = ['Medium','Bold'].collect { new File(game,"assets/fonts/$it" + '.ttf') }
+    inputs.files(js, names, fonts)
+    outputs.file('Tidebreak.js')
+    doLast {
+        def list = names.getText('UTF-8').split('String\\[\\] IMAGES = ')[1].split(';')[0]
+        def art = (list =~ /"([a-z0-9]+)"/).collect { all, name -> name }
+        assert art.size() == 30
+        def encode = { items -> items.collect { '"'+ it + '"' }.join(', ') }
+        def fontData = fonts.collect { it.bytes.encodeBase64().toString() }
+        def output = '// Tidebreak, compiled via TeaVM 0.17.1 (Apache 2.0).\n' +
+            js.getText('UTF-8') + '\nwindow.tideArt=[' + encode(art) + '];\nwindow.tideFonts=[' +
+            encode(fontData) + '];\n'
+        file('Tidebreak.js').setText(output,'UTF-8')
+    }
+}
