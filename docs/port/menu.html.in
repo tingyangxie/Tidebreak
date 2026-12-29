@@ -4,35 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#e7ae6e">
-  <title>浪间齐射 · Tidebreak</title>
-  <link rel="icon" href="Source/app/src/main/res/drawable-nodpi/crest.png">
+  <title>浪间齐射 · 移動應用程序開發 · 个人项目作业</title>
+  <meta name="author" content="解汀阳 Xie Tingyang">
+  <link rel="icon" href="{{source}}/app/src/main/res/drawable-nodpi/crest.png">
   <link rel="stylesheet" href="port.css">
 </head>
 <body>
   <canvas id="harbor" aria-hidden="true"></canvas>
   <main id="home">
+    <header class="byline" title="Mobile Application Development · 2609-CS210D2-2C4730">
+      <i class="glyph flag" aria-hidden="true"></i>
+      <div>
+        <p class="course"><span lang="zh-Hant" data-en="Mobile Application Development">移動應用程序開發</span><span class="course-code">CS210D2</span> · <span data-en="Individual Project">个人项目作业</span></p>
+        <p class="author"><strong lang="zh-CN">解汀阳</strong> <span lang="en">Xie Tingyang</span> <span class="student"><span class="sr-only" data-en="Student ID ">学号 </span>1230019461</span></p>
+      </div>
+    </header>
     <div class="tools">
       <button id="motion" class="key small" aria-label="暂停海面动画" title="暂停海面动画"><i class="glyph pause"></i></button>
       <button id="lang" class="key small" aria-label="English"><i class="glyph globe"></i><span>EN</span></button>
     </div>
     <div class="brand">
-      <h1><img alt="Tidebreak" width="214" height="46" src="Source/app/src/main/assets/wordmark.png"></h1>
+      <h1><img alt="Tidebreak" width="214" height="46" src="{{source}}/app/src/main/assets/wordmark.png"></h1>
       <div class="callsign"><i class="rule"></i><span role="img" aria-label="浪间齐射"></span><i class="rule"></i></div>
     </div>
     <nav class="menu">
-      <a id="watch" class="key gold" href="Videos/Walkthrough.mp4">
+      <a id="watch" class="key gold" href="{{walkthrough}}">
         <i class="glyph play"></i><b data-en="Walkthrough">通关演示</b><time data-duration>--:--</time>
       </a>
       <div class="pair">
         <button class="key" id="launch"><i class="glyph anchor"></i><b data-en="Get game">运行游戏</b></button>
         <button class="key" id="guide"><i class="glyph book"></i><b data-en="Field guide">航海手册</b></button>
       </div>
-      <a class="key trailer" id="film" href="Videos/Trailer.mp4">
+      <a class="key trailer" id="film" href="{{trailer}}">
         <i class="glyph film"></i><b data-en="Trailer">独立宣传片</b><time>00:36</time>
       </a>
     </nav>
     <noscript><aside>请完整解压后打开首页。Extract the entire archive before opening this page.
-      <a href="Game/Tidebreak.apk">Android APK</a> · <a href="Game/Tidebreak.jar">Java 17 JAR</a> · <a href="Source/">源码 / Source</a>
+      <a href="{{apk}}">Android APK</a> · <a href="{{jar}}">Java 17 JAR</a> · <a href="{{source}}/">源码 / Source</a>
     </aside></noscript>
   </main>
   <dialog id="launchPanel" aria-labelledby="launchTitle">
@@ -49,7 +57,7 @@
         </svg>
         <h3>Android 7.0+</h3>
         <p data-en="Install the APK on your phone">在安卓设备上安装</p>
-        <a class="key gold" href="Game/Tidebreak.apk" download="Tidebreak.apk"><i class="glyph ship"></i><span>Tidebreak.apk</span></a>
+        <a class="key gold" href="{{apk}}" download="{{apk_name}}"><i class="glyph ship"></i><span data-en="Android APK">安卓安装包 APK</span></a>
       </section>
       <section>
         <svg class="device" width="70" height="52" aria-hidden="true" viewBox="0 0 70 52" shape-rendering="crispEdges">
@@ -61,12 +69,12 @@
         </svg>
         <h3 data-en="Desktop · Java 17">电脑 · Java 17</h3>
         <p>Windows / macOS / Linux</p>
-        <a class="key" href="Game/Tidebreak.jar" download="Tidebreak.jar"><i class="glyph ship"></i><span>Tidebreak.jar</span></a>
+        <a class="key" href="{{jar}}" download="{{jar_name}}"><i class="glyph ship"></i><span data-en="Desktop JAR">桌面游戏 JAR</span></a>
       </section>
     </div>
-    <div class="terminal"><span data-en="Run in Game/">在 Game 目录运行</span><code>java -jar Tidebreak.jar</code><button id="copy" data-en="Copy">复制</button></div>
+    <div class="terminal"><span data-en="Run in folder 01">在「{{game}}」中运行</span><code>java -jar {{jar_name}}</code><button id="copy" data-en="Copy">复制</button></div>
     <footer class="source">
-      <a href="Source/" target="_blank" rel="noopener" class="folder"><i class="glyph flag"></i><span data-en="Source code">项目源码</span></a>
+      <a href="{{source}}/" target="_blank" rel="noopener" class="folder"><i class="glyph flag"></i><span data-en="03 · Source code">03 · 项目源码</span></a>
       <span>Android Studio · JDK 17 · SDK 35</span>
     </footer>
   </dialog>

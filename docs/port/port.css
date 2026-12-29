@@ -31,7 +31,7 @@ img, canvas { display: block }
 [hidden] { display: none !important }
 #harbor {
   position: fixed; top: 0; left: 0; height: 100%; width: 100%;
-  background: center / cover url("Source/app/src/main/assets/horizon.png");
+  background: center / cover url("{{source}}/app/src/main/assets/horizon.png");
 }
 #home {
   --x: 27%;
@@ -44,13 +44,28 @@ img, canvas { display: block }
   position: absolute; z-index: 1; top: max(20px, env(safe-area-inset-top));
   right: max(28px, env(safe-area-inset-right)); display: flex; gap: 12px;
 }
+.byline {
+  position: absolute; top: max(20px, env(safe-area-inset-top)); left: max(28px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: .9em; min-height: clamp(44px, 4.4vw, 56px);
+  color: #fff9e7; font-size: clamp(16px, 1.35vw, 22px); line-height: 1.24; white-space: nowrap;
+  text-shadow: 0 2px #082134, 1px 0 #153448, -1px 0 #153448, 0 -1px #153448;
+}
+.byline .glyph { font-size: 1.56em; filter: drop-shadow(0 2px #09263c) }
+.byline > div { padding-left: .86em; border-left: 2px solid #ffda86 }
+.course { color: #ffe4a0; font-size: .91em; margin-bottom: .2em }
+.author { display: flex; align-items: baseline; gap: .55em }
+.author strong { font-size: 1.12em }
+.student { color: #c5fff4; letter-spacing: .036em }
+.student::before { content: ""; display: inline-block; margin-right: .55em; height: .68em; border-left: 2px solid #b0d9df }
+.course-code { display: none }
+.sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
 .brand, .menu { position: absolute; left: var(--x); transform: translateX(-50%) }
 .brand { width: var(--logo); bottom: 55.5% }
 .brand h1 img { width: 100%; height: auto }
 .callsign { display: flex; margin: 3.5% auto 0; gap: 4%; align-items: center; justify-content: center }
 .callsign span {
   width: 42%; aspect-ratio: 100/26;
-  background: url("Source/app/src/main/assets/callsign.png") top/100% auto no-repeat;
+  background: url("{{source}}/app/src/main/assets/callsign.png") top/100% auto no-repeat;
 }
 .rule {
   width: 14%; height: 3px; display: flex; position: relative;
@@ -68,7 +83,7 @@ img, canvas { display: block }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 1vw, 18px) }
 .glyph {
   flex: none; height: 1.32em; width: 1.32em; display: inline-block;
-  background: url("Source/app/src/main/assets/sigils.png") no-repeat;
+  background: url("{{source}}/app/src/main/assets/sigils.png") no-repeat;
   background-size: 800% 900%; background-position: calc(var(--col,0) * 100% / 7) calc((var(--row,0) + var(--bank,0) * 3) * 12.5%);
 }
 .clock { --col: 7 } .medal { --col: 0 } .wheel { --col: 1 } .globe { --col: 3 } .book { --col: 4 }
@@ -187,6 +202,7 @@ select { appearance: auto; padding: 4px; border: 1px solid #ba8748; background: 
   .brand { bottom: 57% }
   .menu { width: min(42vw, 77vh); top: 48% }
   .tools { top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)) }
+  .byline { top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); font-size: 15px; min-height: 40px }
   .key { font-size: 16px; padding-inline: 9px }
   .key.small { height: 40px; font-size: 16px }
   .key.trailer { margin-top: 0; min-height: 36px }
@@ -207,6 +223,7 @@ select { appearance: auto; padding: 4px; border: 1px solid #ba8748; background: 
   #home { --x: 50%; --logo: min(83vw, 49vh, 540px); --gap: clamp(10px, 1.6vh, 16px); --bar: clamp(41px, 6.85vh, 77px); min-height: 500px }
   .tools { top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); gap: 8px }
   .tools .key { height: 39px; font-size: 16px }
+  .byline { top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); min-height: 39px }
   .brand { top: max(10%, 59px); bottom: auto }
   .menu { top: auto; bottom: max(5.3%, calc(env(safe-area-inset-bottom) + 12px)); width: min(84vw, 480px) }
   .pair { gap: 10px }
@@ -233,7 +250,17 @@ select { appearance: auto; padding: 4px; border: 1px solid #ba8748; background: 
   #walkControls small { font-size: 14px }
   #walkControls label { font-size: 16px; margin-left: auto }
 }
+@media (max-width: 660px) {
+  html:lang(en) .course span:first-child { display: none }
+  html:lang(en) .course .course-code { display: inline }
+}
 @media (max-width: 570px) {
+  .byline { font-size: clamp(13px, 4.1vw, 17px) }
+  .byline .glyph { display: none }
+  .byline > div { border-left: 0; padding-left: 0 }
+  .course { font-size: 1em }
+  .author { gap: .4em }
+  .student::before { margin-right: .4em }
   .choices { display: flex; flex-direction: column; gap: 19px; padding: 0 4px }
   .choices section { display: grid; grid-template-columns: 74px auto; align-items: center; column-gap: 10px; text-align: left }
   .choices svg { grid-row: span 2 }
@@ -265,6 +292,14 @@ select { appearance: auto; padding: 4px; border: 1px solid #ba8748; background: 
   #movieTitle { font-size: 17px }
   #movieTitle i { display: none }
   .chapters button { font-size: 14px }
+}
+@media (max-width: 460px) {
+  .byline { left: max(11px, env(safe-area-inset-left)); font-size: clamp(12px, 5.6vw - 6px, 17px) }
+  .course { letter-spacing: -.028em }
+  .student { letter-spacing: 0 }
+  .tools { right: max(10px, env(safe-area-inset-right)); gap: 6px }
+  .tools #lang { width: 45px; padding-inline: 0 }
+  .tools .globe { display: none }
 }
 @media (prefers-reduced-motion: reduce) {
   .key { transition: none }

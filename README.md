@@ -4,22 +4,25 @@
 
 <h1 align="center"><img src="docs/brand/tidebreak.png" width="310" alt="Tidebreak · 浪间齐射"></h1>
 
-<p align="center">左手掌舵，右手齐射。你能一炮不发，救回两艘小艇吗？</p>
+<p align="center">
+  <span lang="zh-Hant">移動應用程序開發</span> · 个人项目作业<br>
+  <strong>解汀阳 Xie Tingyang</strong>　·　<code>1230019461</code>
+</p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.apk">Android 7.0+ · APK</a> ·
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.jar">Java 17 · JAR</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Android.apk">Android 7.0+ · APK</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Desktop.jar">Java 17 · JAR</a> ·
   <a href="docs/English.md">English</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.zip"><img src="docs/brand/package.png" width="206" alt="下载完整提交包 Tidebreak.zip"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Walkthrough.mp4"><img src="docs/brand/play.png" width="206" alt="通关演示 02:15"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Trailer.mp4"><img src="docs/brand/trailer.png" width="206" alt="独立宣传片 00:36"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip"><img src="docs/brand/package.png" width="206" alt="下载解汀阳的个人项目作业 ZIP"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Walkthrough.mp4"><img src="docs/brand/play.png" width="206" alt="通关演示 02:15"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Trailer.mp4"><img src="docs/brand/trailer.png" width="206" alt="独立宣传片 00:36"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Trailer.mp4">
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Trailer.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/harbor.jpg">
       <img src="docs/media/under-sail.webp" width="100%" alt="《四海航迹》静音预览。帆船离港，越浪齐射，拖带小艇，迎战旗舰。">
@@ -27,7 +30,7 @@
   </a>
 </p>
 
-**离线验收**　解压 [Tidebreak.zip](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.zip)，打开 `index.html`。在「通关演示」中选择 **01:30 通关结算**。
+**离线验收**　完整解压[项目作业](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip)，打开 `00_从这里开始.html`。点「通关演示」中的 **01:30 通关结算** 查看结果。
 
 <h2><picture><source media="(max-width: 600px)" srcset="docs/brand/seas-small.png"><img src="docs/brand/seas.png" width="100%" alt="三片海域"></picture></h2>
 

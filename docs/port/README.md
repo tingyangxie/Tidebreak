@@ -1,25 +1,31 @@
 # 离线验收页
 
-[获取成品](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.zip) · [验收记录](../Verification.md)
+[获取成品](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip) · [验收记录](../Verification.md)
 
-解压后打开 `index.html`。右上角切换语言或暂停海面动画。选择「航海手册」可切换触屏和键鼠操作，点关卡图可直达录像。选择「运行游戏」可获取手机安装包、桌面版和源码。
+完整解压，双击 **`00_从这里开始.html`**。点「运行游戏」获取安装包或源码。点「航海手册」切换触屏和键鼠操作，选关卡图可直接跳到相应录像。右上角可以切换语言或暂停动画。
 
-| 位置 | 内容 |
+| 解压后的入口 | 用途 |
 | --- | --- |
-| `index.html` | 离线入口，不依赖本地服务器或 GitHub 登录 |
-| `Game/` | `Tidebreak.apk` 和 `Tidebreak.jar` |
-| `Videos/` | `Walkthrough.mp4` 和 `Trailer.mp4` |
-| `Source/` | 可在 Android Studio 中打开的项目，含美术、声音、测试与许可证 |
+| `00_从这里开始.html` | 中英双语首页，可离线使用 |
+| `01_游戏程序/Tidebreak-Android.apk` | Android 7.0 及以上设备安装包 |
+| `01_游戏程序/Tidebreak-Desktop.jar` | Java 17 桌面版 |
+| `02_演示视频/01_完整通关演示.mp4` | 02:15 连续通关录像，01:30 为结算 |
+| `02_演示视频/02_独立宣传片_四海航迹.mp4` | 00:36 独立动画 |
+| `03_AndroidStudio_Source/` | Android Studio 项目，含桌面版、美术、音效、测试和许可证 |
 
 ## 重新打包
 
-在克隆的仓库根目录运行，需要 Git 与 Python 3.10+。把[本版发布页](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.2)的两个程序和两支视频放入同一个目录，文件名沿用上表。选一个新目录存放输出。
+需要 Git 和 Python 3.10+。从[本版发布页](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.3)把 `Tidebreak-Android.apk`、`Tidebreak-Desktop.jar`、`Tidebreak-Walkthrough.mp4` 和 `Tidebreak-Trailer.mp4` 放到同一目录。从克隆的仓库根目录执行以下命令，输出位置选一个新目录。
 
 ```sh
 python3 docs/port/package.py /path/to/artifacts /path/to/output
 ```
 
-脚本从 `git ls-files` 获取 `Tidebreak/` 下的源码文件清单，按工作区中的内容复制到 `Source/`。将 `menu.html.in`、样式、交互、章节和字体合并为一个离线入口，检查文件路径与 ZIP 完整性。输出为 `Tidebreak/` 和 `Tidebreak.zip`。修改页面时，可以在以上命令后追加 `--preview-only`，仅刷新已有预览目录的首页。
+脚本从 `git ls-files` 获取 `Tidebreak/` 下的源码清单，将工作区中的文件复制到 `03_AndroidStudio_Source/`，再合并首页样式、脚本、章节和字体并检查打包结果。修改首页时，追加 `--preview-only` 可以只刷新已生成的预览。
+
+- 课程提交文件为 `解汀阳_1230019461_移動應用程序開發_个人项目作业_浪间齐射.zip`。
+- GitHub 附件使用英文文件名 `XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip`。两份 ZIP 的内容相同。
+- 解压目录为 `XieTingyang_1230019461_Tidebreak/`。项目路径采用英文字母、数字和下划线，方便使用 Android Studio。
 
 ## 素材
 

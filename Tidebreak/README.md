@@ -1,5 +1,8 @@
 # 浪间齐射 · TIDEBREAK 8.0
 
+**解汀阳 Xie Tingyang**　·　`1230019461`<br>
+移動應用程序開發 · 个人项目作业 · `2609-CS210D2-2C4730`
+
 **Individual Project · 选题三「自定义游戏」**
 
 Java 横屏海战，Android 与桌面版共用航行、炮术、绘制和立体声混音逻辑。首次点击「扬帆起航」会进入操作介绍。主页还可以直接进入没有敌舰和时限的「萤潮寻宝」。
@@ -84,7 +87,7 @@ Java 横屏海战，Android 与桌面版共用航行、炮术、绘制和立体�
 
 ## 本地运行与验证
 
-Android Studio 打开含有 `settings.gradle` 的本目录。它在仓库中叫 `Tidebreak`，在完整离线包中叫 `Source`。使用 JDK 17、Android SDK 35、Build Tools 34.0.0 和项目内的 Gradle Wrapper。最低 Android 7.0。
+Android Studio 打开含有 `settings.gradle` 的本目录。它在仓库中叫 `Tidebreak`，在完整离线包中叫 `03_AndroidStudio_Source`。使用 JDK 17、Android SDK 35、Build Tools 34.0.0 和项目内的 Gradle Wrapper。最低 Android 7.0。
 
 也可以在本目录使用以下命令。
 
@@ -131,4 +134,4 @@ adb shell am instrument -w -e gameplay yes io.tidebreak.test/io.tidebreak.Voyage
 - `Mission` 定义目标、时间、出场对象、胜利判定与说明。`Dive` 管理夜航打捞。`Lagoon` 管理鱼群、海草、水母及接触后发光。
 - `Renderer` 与 `NightView` 通过 `Surface` 绘制。`MainActivity` 和 `desktop/Desktop` 分别接入 Android Canvas 和 Swing。资源名与海图索引集中在 `Surface`。
 - 美术和音效已随源码提供。运行 `sh art/build.sh` 可用 JDK 17 重新生成美术，并用 Python 3 标准库检查战斗和环境音效。舰船、旗面、海床、灯塔、宝物和特效均由项目内的生成程序绘制。
-- Git 标签 `v1.0.0` 保存自动射击版，`v2.0.0` 保存双摇杆版，`v3.0.0` 保存固定镜头、重炮与夜航版，`v4.0.0` 保存扩展海域、船体受浪和立体声版，`v5.0.0` 保存双语界面与三款开场，`v6.0.0` 保存《风暴归航》与主菜单衔接版，`v7.0.0` 保存《浪间齐射》新标题、双语像素界面与《四海航迹》。`v8.0.0` 是 36 秒开场版，`v8.0.1` 更新验收页、通关录像和测试输入，`v8.0.2` 修复 WebKit 自动显示额外字幕的问题。
+- Git 标签 `v1.0.0` 保存自动射击版，`v2.0.0` 保存双摇杆版，`v3.0.0` 保存固定镜头、重炮与夜航版，`v4.0.0` 保存扩展海域、船体受浪和立体声版，`v5.0.0` 保存双语界面与三款开场，`v6.0.0` 保存《风暴归航》与主菜单衔接版，`v7.0.0` 保存《浪间齐射》新标题、双语像素界面与《四海航迹》。`v8.0.0` 是 36 秒开场版，`v8.0.1` 更新验收页、通关录像和测试输入，`v8.0.2` 修复 WebKit 自动显示额外字幕的问题，`v8.0.3` 加入课程署名并更新提交包目录。

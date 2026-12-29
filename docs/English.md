@@ -4,22 +4,25 @@
 
 <h1 align="center"><img src="brand/tidebreak.png" width="310" alt="Tidebreak · 浪间齐射"></h1>
 
-<p align="center">Steer with one thumb. Aim with the other. Can you rescue both skiffs without firing a shot?</p>
+<p align="center">
+  Mobile Application Development · Individual Project<br>
+  <strong>Xie Tingyang 解汀阳</strong>　·　<code>1230019461</code>
+</p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.apk">Android 7.0+ · APK</a> ·
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.jar">Java 17 · JAR</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Android.apk">Android 7.0+ · APK</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Desktop.jar">Java 17 · JAR</a> ·
   <a href="../README.md">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.zip"><img src="brand/package-en.png" width="206" alt="Download Tidebreak.zip"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Walkthrough.mp4"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Trailer.mp4"><img src="brand/trailer-en.png" width="206" alt="Trailer 00:36"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip"><img src="brand/package-en.png" width="206" alt="Download the complete individual project ZIP"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Walkthrough.mp4"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Trailer.mp4"><img src="brand/trailer-en.png" width="206" alt="Trailer 00:36"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Trailer.mp4">
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Trailer.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="media/harbor.jpg">
       <img src="media/under-sail.webp" width="100%" alt="Under Sail, silent preview. Sail out of port, fire across the swell, tow the skiffs and face the flagship.">
@@ -27,7 +30,7 @@
   </a>
 </p>
 
-**Offline review**　Extract [Tidebreak.zip](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.2/Tidebreak.zip), open `index.html` and select **EN**. Choose **Walkthrough → 01:30 All clear** to see the result or **Get game** to play.
+**Offline review**　Extract the [full project ZIP](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip), open the HTML file marked **00** and choose **EN**. Select **Walkthrough → 01:30 All clear** for the result.
 
 <h2><picture><source media="(max-width: 600px)" srcset="brand/seas-en-small.png"><img src="brand/seas-en.png" width="100%" alt="Three seas"></picture></h2>
 

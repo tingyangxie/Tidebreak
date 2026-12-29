@@ -24,6 +24,8 @@
   const words = all('[data-en]').map(node => [node,node.textContent,node.dataset.en]);
   function localize() {
     document.documentElement.lang = text('zh-CN','en');
+    document.title = text('浪间齐射 · 移動應用程序開發 · 个人项目作业','Tidebreak · Mobile Application Development · Individual Project');
+    $('.course span').lang = text('zh-Hant','en');
     words.forEach(([node,cn,en]) => { node.textContent = text(cn,en); });
     $('#lang span').textContent = text('EN','中文');
     $('#lang').setAttribute('aria-label',text('English','中文'));
@@ -48,8 +50,8 @@
       message.setAttribute('role','alert');
       document.body.append(message);
     }
-    message.textContent = text('请完整解压后打开 index.html，并保留 Game、Videos 和 Source 三个文件夹。',
-      'Extract the entire ZIP before opening index.html. Keep Game, Videos and Source beside it.');
+    message.textContent = text('请完整解压，保留 01、02、03 三个文件夹，再打开「{{entry}}」。',
+      'Extract the entire ZIP. Keep folders 01, 02 and 03 beside the HTML file marked 00.');
   }
   new MutationObserver(() => {
     if (document.body.classList.contains('incomplete')) explain();
