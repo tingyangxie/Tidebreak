@@ -17,6 +17,10 @@
       <div>
         <p class="course"><span lang="zh-Hant" data-en="Mobile Application Development">移動應用程序開發</span><span class="course-code">CS210D2</span> · <span data-en="Individual Project">个人项目作业</span></p>
         <p class="author"><strong lang="zh-CN">解汀阳</strong> <span lang="en">Xie Tingyang</span> <span class="student"><span class="sr-only" data-en="Student ID ">学号 </span>1230019461</span></p>
+        <a class="repo" href="{{repo}}" target="_blank" rel="noopener noreferrer" title="{{repo}}">
+          <span class="address">{{repo_label}}</span><span class="short">GitHub</span>
+          <svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M3 0h9v9h-2V4H8v2H6v2H4v2H2v2H0V9h2V7h2V5h2V3h2V2H3Z"/></svg>
+        </a>
       </div>
     </header>
     <div class="tools">
@@ -28,19 +32,19 @@
       <div class="callsign"><i class="rule"></i><span role="img" aria-label="浪间齐射"></span><i class="rule"></i></div>
     </div>
     <nav class="menu">
-      <a id="watch" class="key gold" href="{{walkthrough}}">
-        <i class="glyph play"></i><b data-en="Walkthrough">通关演示</b><time data-duration>--:--</time>
+      <a id="watch" class="key gold" href="{{walkthrough}}" title="{{walkthrough_name}}">
+        <i class="glyph play"></i><b data-en="Playthrough">完整通关演示</b><time data-duration>--:--</time>
       </a>
       <div class="pair">
         <button class="key" id="launch"><i class="glyph anchor"></i><b data-en="Get game">运行游戏</b></button>
         <button class="key" id="guide"><i class="glyph book"></i><b data-en="Field guide">航海手册</b></button>
       </div>
-      <a class="key trailer" id="film" href="{{trailer}}">
-        <i class="glyph film"></i><b data-en="Trailer">独立宣传片</b><time>00:36</time>
+      <a class="key trailer" id="film" href="{{trailer}}" title="{{trailer_name}}">
+        <i class="glyph film"></i><b data-en="Trailer">宣传片</b><time>00:36</time>
       </a>
     </nav>
     <noscript><aside>请完整解压后打开首页。Extract the entire archive before opening this page.
-      <a href="{{apk}}">Android APK</a> · <a href="{{jar}}">Java 17 JAR</a> · <a href="{{source}}/">源码 / Source</a>
+      <a href="{{apk}}">Android APK</a> · <a href="{{jar}}">Java 17 JAR</a> · <a href="{{source}}/">源码 / {{source}}</a>
     </aside></noscript>
   </main>
   <dialog id="launchPanel" aria-labelledby="launchTitle">
@@ -57,7 +61,7 @@
         </svg>
         <h3>Android 7.0+</h3>
         <p data-en="Install the APK on your phone">在安卓设备上安装</p>
-        <a class="key gold" href="{{apk}}" download="{{apk_name}}"><i class="glyph ship"></i><span data-en="Android APK">安卓安装包 APK</span></a>
+        <a class="key gold" href="{{apk}}" download="{{apk_name}}"><i class="glyph ship"></i><span>{{apk_name}}</span></a>
       </section>
       <section>
         <svg class="device" width="70" height="52" aria-hidden="true" viewBox="0 0 70 52" shape-rendering="crispEdges">
@@ -69,12 +73,13 @@
         </svg>
         <h3 data-en="Desktop · Java 17">电脑 · Java 17</h3>
         <p>Windows / macOS / Linux</p>
-        <a class="key" href="{{jar}}" download="{{jar_name}}"><i class="glyph ship"></i><span data-en="Desktop JAR">桌面游戏 JAR</span></a>
+        <a class="key" href="{{jar}}" download="{{jar_name}}"><i class="glyph ship"></i><span>{{jar_name}}</span></a>
       </section>
     </div>
-    <div class="terminal"><span data-en="Run in folder 01">在「{{game}}」中运行</span><code>java -jar {{jar_name}}</code><button id="copy" data-en="Copy">复制</button></div>
+    <div class="terminal"><span data-en="Run in {{game}}/">在 {{game}} 目录运行</span><code>java -jar {{jar_name}}</code><button id="copy" data-en="Copy">复制</button></div>
     <footer class="source">
-      <a href="{{source}}/" target="_blank" rel="noopener" class="folder"><i class="glyph flag"></i><span data-en="03 · Source code">03 · 项目源码</span></a>
+      <a href="{{source}}/" target="_blank" rel="noopener" class="folder"><i class="glyph flag"></i><span data-en="Local · {{source}}/">本地源码 · {{source}}/</span></a>
+      <a href="{{repo}}" target="_blank" rel="noopener noreferrer" title="{{repo}}">GitHub</a>
       <span>Android Studio · JDK 17 · SDK 35</span>
     </footer>
   </dialog>

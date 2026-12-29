@@ -50,8 +50,8 @@
       message.setAttribute('role','alert');
       document.body.append(message);
     }
-    message.textContent = text('请完整解压，保留 01、02、03 三个文件夹，再打开「{{entry}}」。',
-      'Extract the entire ZIP. Keep folders 01, 02 and 03 beside the HTML file marked 00.');
+    message.textContent = text('请完整解压，保留 {{game}}、{{videos}} 和 {{source}} 文件夹，再打开 {{entry}}。',
+      'Extract the full ZIP. Keep {{game}}, {{videos}} and {{source}} beside {{entry}}.');
   }
   new MutationObserver(() => {
     if (document.body.classList.contains('incomplete')) explain();
@@ -149,12 +149,13 @@
   }
   function showFilm(isIntro, at = 0) {
     const src = isIntro ? $('#film').href : $('#watch').href;
-    const name = isIntro ? text('四海航迹','Under Sail') : text('通关演示','Walkthrough');
+    const name = $(isIntro ? '#film b' : '#watch b').textContent;
     dialog.classList.toggle('trailer-mode', isIntro);
     $('#walkControls').hidden = isIntro;
     $('#movieTitle span').textContent = name;
     movie.setAttribute('aria-label', name);
     $('#direct').href = src;
+    $('#direct').title = isIntro ? '{{trailer_name}}' : '{{walkthrough_name}}';
     open(dialog);
     if (movie.src !== src) movie.src = src;
     updateTracks();

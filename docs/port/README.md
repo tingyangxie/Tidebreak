@@ -1,31 +1,31 @@
 # 离线验收页
 
-[获取成品](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip) · [验收记录](../Verification.md)
+[解汀阳_1230019461_项目作业.zip](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip) · [验收记录](../Verification.md) · [GitHub 仓库](https://github.com/tingyangxie/Tidebreak)
 
-完整解压，双击 **`00_从这里开始.html`**。点「运行游戏」获取安装包或源码。点「航海手册」切换触屏和键鼠操作，选关卡图可直接跳到相应录像。右上角可以切换语言或暂停动画。
+完整解压，打开 `Tidebreak/StartHere.html`。首页可离线使用。老师可以点署名下的链接打开 GitHub，或点「运行游戏」查看本地源码。点「航海手册」中的关卡图，可跳到录像的对应章节。
 
-| 解压后的入口 | 用途 |
+| 包内路径 | 内容 |
 | --- | --- |
-| `00_从这里开始.html` | 中英双语首页，可离线使用 |
-| `01_游戏程序/Tidebreak-Android.apk` | Android 7.0 及以上设备安装包 |
-| `01_游戏程序/Tidebreak-Desktop.jar` | Java 17 桌面版 |
-| `02_演示视频/01_完整通关演示.mp4` | 02:15 连续通关录像，01:30 为结算 |
-| `02_演示视频/02_独立宣传片_四海航迹.mp4` | 00:36 独立动画 |
-| `03_AndroidStudio_Source/` | Android Studio 项目，含桌面版、美术、音效、测试和许可证 |
+| `StartHere.html` | 双语首页、游戏入口与操作说明 |
+| `Program/Tidebreak.apk` | Android 7.0 及以上设备安装包 |
+| `Program/Tidebreak.jar` | Java 17 桌面版 |
+| `Videos/宣传片.mp4` | 00:36 独立动画《四海航迹》 |
+| `Videos/完整通关演示.mp4` | 02:15 连续游戏录像，01:30 为通关结算 |
+| `Code/` | Android Studio 项目，含桌面版、美术、音效、测试和许可证 |
 
 ## 重新打包
 
-需要 Git 和 Python 3.10+。从[本版发布页](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.3)把 `Tidebreak-Android.apk`、`Tidebreak-Desktop.jar`、`Tidebreak-Walkthrough.mp4` 和 `Tidebreak-Trailer.mp4` 放到同一目录。从克隆的仓库根目录执行以下命令，输出位置选一个新目录。
+需要 Git 和 Python 3.10+。从[发布页](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.0.4)下载两个程序和两支视频，放在同一目录。视频文件可用上表的中文名，也可沿用 GitHub 下载的 `Trailer.mp4` 和 `Playthrough.mp4`。
+
+在克隆的仓库根目录执行，输出位置选择一个新目录。
 
 ```sh
 python3 docs/port/package.py /path/to/artifacts /path/to/output
 ```
 
-脚本从 `git ls-files` 获取 `Tidebreak/` 下的源码清单，将工作区中的文件复制到 `03_AndroidStudio_Source/`，再合并首页样式、脚本、章节和字体并检查打包结果。修改首页时，追加 `--preview-only` 可以只刷新已生成的预览。
+脚本将仓库 `Tidebreak/` 下的已跟踪文件按工作区内容复制到 `Code/`，合并首页样式、脚本和字体，并检查相对路径与 ZIP 完整性。输出为 `Tidebreak/` 预览目录及 `解汀阳_1230019461_项目作业.zip`。如只需刷新已生成的首页，可以追加 `--preview-only`。
 
-- 课程提交文件为 `解汀阳_1230019461_移動應用程序開發_个人项目作业_浪间齐射.zip`。
-- GitHub 附件使用英文文件名 `XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip`。两份 ZIP 的内容相同。
-- 解压目录为 `XieTingyang_1230019461_Tidebreak/`。项目路径采用英文字母、数字和下划线，方便使用 Android Studio。
+GitHub 上完整包的下载名是 `XieTingyang_1230019461_Project.zip`，内容与中文命名的提交包一致。
 
 ## 素材
 

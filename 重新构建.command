@@ -8,10 +8,10 @@ else
   cd Tidebreak
   gradle_args=()
 fi
-mkdir -p ../试玩版
 sh tests/check.sh
 sh desktop/build.sh --test
-cp build/Tidebreak.jar ../试玩版/Tidebreak-v8.jar
 ./gradlew "${gradle_args[@]}" assembleDebug
-cp app/build/outputs/apk/debug/app-debug.apk ../试玩版/Tidebreak-v8.apk
-echo "构建完成，已更新试玩版目录中的 APK 和 JAR。"
+mkdir -p ../试玩版/Program
+cp build/Tidebreak.jar ../试玩版/Program/Tidebreak.jar
+cp app/build/outputs/apk/debug/app-debug.apk ../试玩版/Program/Tidebreak.apk
+echo "构建完成，已更新 试玩版/Program 中的 Tidebreak.apk 和 Tidebreak.jar。"

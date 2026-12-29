@@ -10,19 +10,32 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GAME = ROOT / "Tidebreak"
-ARCHIVE = "解汀阳_1230019461_移動應用程序開發_个人项目作业_浪间齐射.zip"
-# Keep the Gradle project path ASCII even when the ZIP has a Chinese display name.
-FOLDER = "XieTingyang_1230019461_Tidebreak"
-ENTRY = "00_从这里开始.html"
-PROGRAMS = "01_游戏程序"
-VIDEOS = "02_演示视频"
-SOURCE = "03_AndroidStudio_Source"
+REPOSITORY = "https://github.com/tingyangxie/Tidebreak"
+ARCHIVE = "解汀阳_1230019461_项目作业.zip"
+FOLDER = "Tidebreak"
+ENTRY = "StartHere.html"
+PROGRAMS = "Program"
+VIDEOS = "Videos"
+SOURCE = "Code"
 FILES = {
-    "apk": ("Tidebreak-Android.apk", PROGRAMS + "/Tidebreak-Android.apk"),
-    "jar": ("Tidebreak-Desktop.jar", PROGRAMS + "/Tidebreak-Desktop.jar"),
-    "walkthrough": ("Tidebreak-Walkthrough.mp4", VIDEOS + "/01_完整通关演示.mp4"),
-    "trailer": ("Tidebreak-Trailer.mp4", VIDEOS + "/02_独立宣传片_四海航迹.mp4"),
+    "apk": f"{PROGRAMS}/Tidebreak.apk",
+    "jar": f"{PROGRAMS}/Tidebreak.jar",
+    "walkthrough": f"{VIDEOS}/完整通关演示.mp4",
+    "trailer": f"{VIDEOS}/宣传片.mp4",
 }
+# GitHub normalizes both Chinese MP4 names to default.mp4. Keep the Chinese
+# labels and accept the two distinct download names when rebuilding the ZIP.
+RELEASE_NAMES = {"walkthrough": "Playthrough.mp4", "trailer": "Trailer.mp4"}
+
+
+def payload_paths(artifacts):
+    for key, dest in FILES.items():
+        src = artifacts / Path(dest).name
+        if not src.is_file() and key in RELEASE_NAMES:
+            src = artifacts / RELEASE_NAMES[key]
+        if not src.is_file():
+            raise FileNotFoundError(src)
+        yield src, dest
 
 
 def source_paths():
@@ -44,8 +57,11 @@ def index():
     for name in ("voyage", "harbor", "port"):
         js = (HERE / (name + ".js")).read_text(encoding="utf-8")
         page = page.replace(f'<script src="{name}.js"></script>', f"<script>\n{js}</script>")
-    paths = {"entry": ENTRY, "game": PROGRAMS, "source": SOURCE}
-    for token, (_, dest) in FILES.items():
+    paths = {
+        "entry": ENTRY, "game": PROGRAMS, "videos": VIDEOS, "source": SOURCE,
+        "repo": REPOSITORY, "repo_label": REPOSITORY.removeprefix("https://"),
+    }
+    for token, dest in FILES.items():
         paths[token] = dest
         paths[token + "_name"] = Path(dest).name
     return re.sub(r"\{\{(\w+)\}\}", lambda m: paths[m[1]], page)
@@ -57,19 +73,16 @@ def build(folder, artifacts, preview_only):
         for target in (folder, folder.parent / ARCHIVE):
             if target.exists():
                 raise FileExistsError(f"Choose a fresh output directory, already exists: {target}")
-        payload = [(artifacts / name, dest) for name, dest in FILES.values()]
-        for src, _ in payload:
-            if not src.is_file():
-                raise FileNotFoundError(src)
+        payload = list(payload_paths(artifacts))
         for src, rel in list(source_paths()) + payload:
             out = folder / rel
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, out)
     page = index()
-    (folder / ENTRY).write_text(page, encoding="utf-8")
     for target in re.findall(r'(?:src=|href=|url\()"([^"]+)"', page):
-        if not target.startswith("data:") and not (folder / target).exists():
+        if target != REPOSITORY and not target.startswith("data:") and not (folder / target).exists():
             raise FileNotFoundError(target)
+    (folder / ENTRY).write_text(page, encoding="utf-8", newline="\n")
 
 
 def compress(folder):

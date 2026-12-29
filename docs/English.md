@@ -10,19 +10,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Android.apk">Android 7.0+ · APK</a> ·
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Desktop.jar">Java 17 · JAR</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Tidebreak.apk" title="Program/Tidebreak.apk">Android 7.0+ · APK</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Tidebreak.jar" title="Program/Tidebreak.jar">Java 17 · JAR</a> ·
   <a href="../README.md">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip"><img src="brand/package-en.png" width="206" alt="Download the complete individual project ZIP"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Walkthrough.mp4"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Trailer.mp4"><img src="brand/trailer-en.png" width="206" alt="Trailer 00:36"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip" title="解汀阳_1230019461_项目作业.zip"><img src="brand/package-en.png" width="206" alt="Download the complete individual project ZIP"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Playthrough.mp4" title="Videos/完整通关演示.mp4"><img src="brand/play-en.png" width="206" alt="Playthrough 02:15"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Trailer.mp4" title="Videos/宣传片.mp4"><img src="brand/trailer-en.png" width="206" alt="Trailer 00:36"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Trailer.mp4">
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Trailer.mp4" title="Videos/宣传片.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="media/harbor.jpg">
       <img src="media/under-sail.webp" width="100%" alt="Under Sail, silent preview. Sail out of port, fire across the swell, tow the skiffs and face the flagship.">
@@ -30,7 +30,7 @@
   </a>
 </p>
 
-**Offline review**　Extract the [full project ZIP](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip), open the HTML file marked **00** and choose **EN**. Select **Walkthrough → 01:30 All clear** for the result.
+**Offline review**　Extract the [project ZIP](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip), open `StartHere.html` and choose **EN**. Select **Playthrough → 01:30 All clear** for the result.
 
 <h2><picture><source media="(max-width: 600px)" srcset="brand/seas-en-small.png"><img src="brand/seas-en.png" width="100%" alt="Three seas"></picture></h2>
 
@@ -68,18 +68,20 @@ Hold for at least 0.36 seconds to fire. After about two seconds the cone turns g
 
 <h2><picture><source media="(max-width: 600px)" srcset="brand/build-en-small.png"><img src="brand/build-en.png" width="100%" alt="Build and test"></picture></h2>
 
-Open [Tidebreak](../Tidebreak/) in Android Studio with JDK 17 and Android SDK 35. Android and desktop share the same Java simulation.
+In Android Studio, open `Code/` from the submission or [Tidebreak/](../Tidebreak/) from this repository. Use JDK 17 and Android SDK 35.
 
 <details>
 <summary>Build commands and source map</summary>
 
 ```sh
-cd Tidebreak
-./gradlew assembleDebug      # Windows: gradlew.bat assembleDebug
+cd Tidebreak                 # From a clone. In the extracted package, use Code instead.
+./gradlew assembleDebug       # Windows uses gradlew.bat assembleDebug
 sh tests/check.sh
 sh desktop/build.sh --test
 java -jar build/Tidebreak.jar
 ```
+
+On macOS, double-click `试玩游戏.command` in the clone to play. Running `重新构建.command` writes `Tidebreak.apk` and `Tidebreak.jar` to `试玩版/Program/` and leaves the submission intact.
 
 - [Mission.java](../Tidebreak/app/src/main/java/io/tidebreak/Mission.java) defines how each mission ends.
 - [Battle.java](../Tidebreak/app/src/main/java/io/tidebreak/Battle.java) updates wind, steering, aim and shell trajectories at 60 Hz.

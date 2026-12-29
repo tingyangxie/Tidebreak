@@ -10,19 +10,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Android.apk">Android 7.0+ · APK</a> ·
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Desktop.jar">Java 17 · JAR</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Tidebreak.apk" title="Program/Tidebreak.apk">Android 7.0+ · APK</a> ·
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Tidebreak.jar" title="Program/Tidebreak.jar">Java 17 · JAR</a> ·
   <a href="docs/English.md">English</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip"><img src="docs/brand/package.png" width="206" alt="下载解汀阳的个人项目作业 ZIP"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Walkthrough.mp4"><img src="docs/brand/play.png" width="206" alt="通关演示 02:15"></a>
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Trailer.mp4"><img src="docs/brand/trailer.png" width="206" alt="独立宣传片 00:36"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip" title="解汀阳_1230019461_项目作业.zip"><img src="docs/brand/package.png" width="206" alt="下载解汀阳_1230019461_项目作业.zip"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Playthrough.mp4" title="Videos/完整通关演示.mp4"><img src="docs/brand/play.png" width="206" alt="完整通关演示 02:15"></a>
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Trailer.mp4" title="Videos/宣传片.mp4"><img src="docs/brand/trailer.png" width="206" alt="宣传片 00:36"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/Tidebreak-Trailer.mp4">
+  <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/Trailer.mp4" title="Videos/宣传片.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/harbor.jpg">
       <img src="docs/media/under-sail.webp" width="100%" alt="《四海航迹》静音预览。帆船离港，越浪齐射，拖带小艇，迎战旗舰。">
@@ -30,7 +30,7 @@
   </a>
 </p>
 
-**离线验收**　完整解压[项目作业](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.3/XieTingyang_1230019461_CS210D2_IndividualProject_Tidebreak.zip)，打开 `00_从这里开始.html`。点「通关演示」中的 **01:30 通关结算** 查看结果。
+**离线验收**　解压 [解汀阳_1230019461_项目作业.zip](https://github.com/tingyangxie/Tidebreak/releases/download/v8.0.4/XieTingyang_1230019461_Project.zip)，打开 `StartHere.html`。点「完整通关演示」中的 **01:30 通关结算** 查看结果。
 
 <h2><picture><source media="(max-width: 600px)" srcset="docs/brand/seas-small.png"><img src="docs/brand/seas.png" width="100%" alt="三片海域"></picture></h2>
 
@@ -68,18 +68,20 @@
 
 <h2><picture><source media="(max-width: 600px)" srcset="docs/brand/build-small.png"><img src="docs/brand/build.png" width="100%" alt="构建与测试"></picture></h2>
 
-Android Studio 打开 [Tidebreak](Tidebreak/) 目录，使用 JDK 17 和 Android SDK 35。桌面版与安卓版共用 Java 战斗逻辑。
+在 Android Studio 中打开提交包的 `Code/` 或仓库的 [Tidebreak/](Tidebreak/)，使用 JDK 17 和 Android SDK 35。
 
 <details>
 <summary>构建命令和代码入口</summary>
 
 ```sh
-cd Tidebreak
+cd Tidebreak                 # 在仓库根目录执行，提交包中进入 Code 目录
 ./gradlew assembleDebug      # Windows 使用 gradlew.bat assembleDebug
 sh tests/check.sh
 sh desktop/build.sh --test
 java -jar build/Tidebreak.jar
 ```
+
+macOS 下可双击 `试玩游戏.command`。运行 `重新构建.command` 会在 `试玩版/Program/` 生成 `Tidebreak.apk` 和 `Tidebreak.jar`，正式提交包保持不变。
 
 - [Mission.java](Tidebreak/app/src/main/java/io/tidebreak/Mission.java) 处理击沉、拖带和夜航的胜利条件。
 - [Battle.java](Tidebreak/app/src/main/java/io/tidebreak/Battle.java) 每秒计算 60 次风浪、转舵、蓄力和弹道。
