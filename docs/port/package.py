@@ -10,6 +10,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GAME = ROOT / "Tidebreak"
+REPORT = HERE.parent / "report.pdf"
 REPOSITORY = "https://github.com/tingyangxie/Tidebreak"
 VERSION = "v8.1.0"
 GITHUB_ZIP = "XieTingyang_1230019461_Project.zip"
@@ -57,6 +58,7 @@ def targets(online):
     tree = f"{REPOSITORY}/tree/{VERSION}/Tidebreak"
     values = {
         "edition": "online" if online else "offline",
+        "report": REPORT.name,
         "entry": ENTRY, "game": PROGRAMS, "videos": VIDEOS, "source": SOURCE,
         "repo": REPOSITORY, "repo_label": REPOSITORY.removeprefix("https://"),
         "icon": "crest.png" if online else f"{SOURCE}/{ICON}",
@@ -107,6 +109,7 @@ def index(online=False):
 def write_page(folder, online):
     page = index(online)
     paths = targets(online)
+    shutil.copy2(REPORT, folder / paths["report"])
     refs = set(re.findall(r'(?:src=|href=|url\()"([^"]+)"', page))
     refs.add(paths["bundle"])
     for ref in refs:
@@ -167,7 +170,7 @@ def compress(folder):
         for f in sorted(folder.rglob("*")):
             if not f.is_file():
                 continue
-            method = zipfile.ZIP_STORED if f.suffix in (".apk", ".jar", ".mp4") else zipfile.ZIP_DEFLATED
+            method = zipfile.ZIP_STORED if f.suffix in (".jar", ".mp4") else zipfile.ZIP_DEFLATED
             z.write(f, f.relative_to(folder.parent).as_posix(), compress_type=method)
     with zipfile.ZipFile(archive) as z:
         bad_file = z.testzip()
@@ -181,7 +184,7 @@ if __name__ == "__main__":
     p.add_argument("artifacts", type=Path)
     p.add_argument("output", type=Path)
     mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--preview-only", action="store_true", help=f"Refresh only {ENTRY} in an existing preview")
+    mode.add_argument("--preview-only", action="store_true", help=f"Refresh {ENTRY} and {REPORT.name} in an existing preview")
     mode.add_argument("--pages", action="store_true", help="Use the two web MP4s and write to a fresh site directory")
     args = p.parse_args()
     if args.pages:

@@ -9,6 +9,7 @@
 | 包内路径 | 内容 |
 | --- | --- |
 | `StartHere.html` | 双语首页、游戏入口与操作说明 |
+| [`report.pdf`](../report.pdf) | 英文项目报告，共 10 页。首页署名下方可直接打开 |
 | `Program/Tidebreak.apk` | Android 7.0 及以上设备安装包 |
 | `Program/Tidebreak.jar` | Java 17 桌面版 |
 | `Videos/宣传片.mp4` | 00:36 独立动画《四海航迹》 |
@@ -25,7 +26,7 @@
 python3 docs/port/package.py /path/to/artifacts /path/to/output
 ```
 
-脚本将仓库 `Tidebreak/` 下的已跟踪文件按工作区内容复制到 `Code/`，合并首页样式、脚本和字体，并检查相对路径与 ZIP 完整性。输出为 `Tidebreak/` 预览目录及 `解汀阳_1230019461_项目作业.zip`。如只需刷新已生成的首页，可以追加 `--preview-only`。
+脚本将仓库 `Tidebreak/` 下的已跟踪文件按工作区内容复制到 `Code/`，将 `docs/report.pdf` 复制到首页旁，合并首页样式、脚本和字体，并检查相对路径与 ZIP 完整性。输出为 `Tidebreak/` 预览目录及 `解汀阳_1230019461_项目作业.zip`。追加 `--preview-only` 可只刷新已有预览目录中的首页和报告。
 
 GitHub 上完整包的下载名是 `XieTingyang_1230019461_Project.zip`，内容与中文命名的提交包一致。
 
@@ -38,7 +39,7 @@ sh docs/port/streams.sh /path/to/artifacts /path/to/streams
 python3 docs/port/package.py --pages /path/to/streams /path/to/site
 ```
 
-将 `site/` 的内容连同 `.nojekyll` 发布到 `gh-pages` 分支根目录。页面与离线版共用模板和 `Tidebreak.js`。在线影片使用适合串流的码率，保留分辨率、帧率、音轨与章节。离线包保留原片。
+将 `site/` 的内容连同 `.nojekyll` 发布到 `gh-pages` 分支根目录。页面与离线版共用模板、`Tidebreak.js` 和 [`report.pdf`](https://tingyangxie.github.io/Tidebreak/report.pdf)。在线影片使用适合串流的码率，保留分辨率、帧率、音轨与章节。离线包保留原片。
 
 [试玩](https://tingyangxie.github.io/Tidebreak/#play) · [通关演示](https://tingyangxie.github.io/Tidebreak/#watch) · [结算](https://tingyangxie.github.io/Tidebreak/#clear) · [宣传片](https://tingyangxie.github.io/Tidebreak/#film) · [English](https://tingyangxie.github.io/Tidebreak/?lang=en)
 

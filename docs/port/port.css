@@ -47,7 +47,7 @@ img, canvas { display: block }
 .byline {
   position: absolute; top: max(20px, env(safe-area-inset-top)); left: max(28px, env(safe-area-inset-left));
   display: flex; align-items: center; gap: .9em; min-height: clamp(44px, 4.4vw, 56px);
-  color: #fff9e7; font-size: clamp(16px, 1.35vw, 22px); line-height: 1.24; white-space: nowrap;
+  color: #fff9e7; font-size: clamp(16px, min(1.35vw, 2.65vh), 22px); line-height: 1.24; white-space: nowrap;
   text-shadow: 0 2px #082134, 1px 0 #153448, -1px 0 #153448, 0 -1px #153448;
 }
 .byline .glyph { font-size: 1.56em; filter: drop-shadow(0 2px #09263c) }
@@ -58,14 +58,21 @@ img, canvas { display: block }
 .student { color: #c5fff4; letter-spacing: .036em }
 .student::before { content: ""; display: inline-block; margin-right: .55em; height: .68em; border-left: 2px solid #b0d9df }
 .course-code { display: none }
-.repo {
-  display: flex; align-items: center; gap: .52em; width: fit-content;
-  margin-top: .15em; padding: .15em 0; color: #c7fcff; font-size: .89em;
-  text-decoration: underline; text-underline-offset: .22em; text-decoration-color: #88dde3;
+.resources {
+  display: flex; align-items: center; gap: 1.25em; margin-top: .15em;
+  color: #c7fcff; font-size: .89em;
 }
-.repo svg { width: .73em; height: .73em; filter: drop-shadow(0 1px #0a283f) }
+.resources a {
+  display: flex; align-items: center; gap: .44em; min-height: 24px; padding: .15em 0;
+  text-decoration: underline; text-underline-offset: .22em;
+}
+.resources svg { width: .73em; height: .73em; filter: drop-shadow(0 1px #0a283f) }
+.resources :where(#report) { color: #ffe4a0 }
+#report svg { width: .86em; height: 1em }
 .repo .short { display: none }
-.repo:is(:hover,:focus-visible) { color: #fff0ac; text-decoration-color: currentColor; outline-color: var(--sun) }
+.resources a:is(:hover,:focus-visible) {
+  color: white; outline-color: var(--sun); text-decoration-thickness: 2px;
+}
 .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
 .brand, .menu { position: absolute; left: var(--x); transform: translateX(-50%) }
 .brand { width: var(--logo); bottom: 55.5% }
@@ -258,7 +265,7 @@ select { appearance: auto; padding: 4px; border: 1px solid #ba8748; background: 
   #walkControls small { font-size: 14px }
   #walkControls label { font-size: 16px; margin-left: auto }
 }
-@media (max-width: 660px) {
+@media (max-width: 660px), (max-height: 520px) and (max-width: 760px) {
   html:lang(en) .course span:first-child { display: none }
   html:lang(en) .course .course-code { display: inline }
 }
@@ -267,7 +274,8 @@ select { appearance: auto; padding: 4px; border: 1px solid #ba8748; background: 
   .byline .glyph { display: none }
   .byline > div { border-left: 0; padding-left: 0 }
   .course { font-size: 1em }
-  .repo { font-size: max(12px, .91em); gap: .3em }
+  .resources { font-size: max(12px, .91em); gap: 1em }
+  .resources a { gap: .3em }
   .author { gap: .4em }
   .student::before { margin-right: .4em }
   .choices { display: flex; flex-direction: column; gap: 19px; padding: 0 4px }
@@ -310,13 +318,23 @@ select { appearance: auto; padding: 4px; border: 1px solid #ba8748; background: 
   .tools #lang { width: 45px; padding-inline: 0 }
   .tools .globe { display: none }
 }
-@media (max-height: 520px) and (orientation: landscape) and (min-width: 520px) {
-  .repo { position: absolute; left: calc(100% + .8em); top: 0; height: 100%; margin: 0; font-size: .95em }
+@media (max-width: 730px), (max-height: 520px) and (orientation: landscape) {
   .repo .address { display: none }
   .repo .short { display: inline }
 }
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 520px) {
+  .resources {
+    position: absolute; left: calc(100% + 1em); top: 0; margin: 0;
+    flex-direction: column; align-items: flex-start; gap: 0; font-size: .93em;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 660px) {
+  .tools .globe, .byline .glyph { display: none }
+  .tools #lang { width: 45px; padding-inline: 0 }
+  .byline > div { border-left: 0; padding-left: 0 }
+}
 @media (max-height: 520px) and (orientation: landscape) and (max-width: 570px) {
-  .byline { top: max(7px, env(safe-area-inset-top)); font-size: clamp(12px, 3vw, 14px) }
+  .byline { top: max(7px, env(safe-area-inset-top)); font-size: clamp(12px, 2.5vw, 14px) }
 }
 @media (max-height: 509px) and (orientation: landscape) and (max-width: 660px) {
   #watch { font-size: clamp(14px, 3.3vw, 18px); gap: .3em; padding-inline: 4px }

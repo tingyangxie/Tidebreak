@@ -11,6 +11,7 @@
 | --- | --- |
 | 运行应用 | Android 7.0 及以上安装 `Program/Tidebreak.apk`。桌面版在 `Program/` 内用 Java 17 运行 `java -jar Tidebreak.jar` |
 | 直接试玩 | 打开[在线首页](https://tingyangxie.github.io/Tidebreak/)或完整解压后双击 `Tidebreak/StartHere.html`，点「直接试玩」。首次操作开始计时 |
+| 项目报告 | 点击首页署名下方的[项目报告 PDF](https://tingyangxie.github.io/Tidebreak/report.pdf)，或离线打开 `Tidebreak/report.pdf`。全英文，共 10 页 |
 | 操作介绍 | 首页「航海手册」有键鼠、触屏说明与关卡目标。原生版首次点「扬帆起航」进入四页教学 |
 | 通关条件 | 击沉红帆巡逻艇 → 拖带两艘救生艇返港 → 击沉紫帆旗舰。三关全胜后显示「三片海域全部通关」 |
 | 检查源码 | 「安装与源码」可打开 [GitHub](https://github.com/tingyangxie/Tidebreak)。离线包可直接打开 `Code/` |
@@ -45,7 +46,7 @@
 - [游戏逻辑测试](../Tidebreak/tests/check.sh) 覆盖操作、关卡、存档、暂停和重试，另有音频检查。共通过 4,212 项游戏逻辑检查。
 - [桌面测试](../Tidebreak/desktop/build.sh) 检查 640 组双语布局、16,080 帧片头采样和 16 次片尾与菜单交接。
 - [网页版](../Tidebreak/web/README.md) 与原生版共用 Java 游戏逻辑。Chrome 分别从公开网址和断网打开的本地 HTML 完成三关与夜航。外部测试程序读取海图绘制位置并模拟双指操作，未改动游戏脚本。另测键鼠、暂停、静音、切换语言、继续试玩和录像章节跳转，用 WebKit 复核离线启动和返回。
-- [v8.1.0 发布页](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.1.0)附 SHA-256 校验表。提交包分别用 unzip 和 macOS 归档工具解压，核对全部 208 个文件。用包内源码重建，核对 APK、JAR 内部文件及网页脚本。
+- [v8.1.0 发布页](https://github.com/tingyangxie/Tidebreak/releases/tag/v8.1.0)附 SHA-256 校验表。分别用 unzip 和 macOS 归档工具解压，核对全部 209 个文件。在线和离线报告的 SHA-256 一致。用包内源码重建，核对 APK、JAR 内部文件及网页脚本。
 
 ## 重跑
 

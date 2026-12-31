@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="https://tingyangxie.github.io/Tidebreak/report.pdf" title="report.pdf · 10 pages"><strong>Project report (PDF)</strong></a> ·
   <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/Tidebreak.apk" title="Android 7.0+ · Program/Tidebreak.apk">Android APK</a> ·
   <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/Tidebreak.jar" title="Java 17 · Program/Tidebreak.jar">Desktop JAR</a> ·
   <a href="https://tingyangxie.github.io/Tidebreak/?lang=en#film" title="Videos/宣传片.mp4">Trailer 00:36</a> ·
@@ -31,7 +32,7 @@
   </a>
 </p>
 
-**Play offline**　Extract the [full ZIP](https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/XieTingyang_1230019461_Project.zip), open `StartHere.html` and choose **EN → Play now**. [See the result at 01:30](https://tingyangxie.github.io/Tidebreak/?lang=en#clear).
+**Play offline**　Extract the [full ZIP](https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/XieTingyang_1230019461_Project.zip), open `StartHere.html` and choose **EN → Play now**. The same folder contains `report.pdf`. [See the result at 01:30](https://tingyangxie.github.io/Tidebreak/?lang=en#clear).
 
 <h2><picture><source media="(max-width: 600px)" srcset="brand/seas-en-small.png"><img src="brand/seas-en.png" width="100%" alt="Three seas"></picture></h2>
 

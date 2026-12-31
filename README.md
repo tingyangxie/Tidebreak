@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="https://tingyangxie.github.io/Tidebreak/report.pdf" title="report.pdf · 英文 · 10 页"><strong>项目报告 PDF</strong></a> ·
   <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/Tidebreak.apk" title="Android 7.0+ · Program/Tidebreak.apk">Android APK</a> ·
   <a href="https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/Tidebreak.jar" title="Java 17 · Program/Tidebreak.jar">桌面 JAR</a> ·
   <a href="https://tingyangxie.github.io/Tidebreak/#film" title="Videos/宣传片.mp4">宣传片 00:36</a> ·
@@ -31,7 +32,7 @@
   </a>
 </p>
 
-**离线试玩**　解压[完整提交包](https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/XieTingyang_1230019461_Project.zip)，打开 `StartHere.html`，点「直接试玩」。[查看 01:30 通关结算](https://tingyangxie.github.io/Tidebreak/#clear)
+**离线试玩**　解压[完整提交包](https://github.com/tingyangxie/Tidebreak/releases/download/v8.1.0/XieTingyang_1230019461_Project.zip)，打开 `StartHere.html`，点「直接试玩」。英文报告 `report.pdf` 与首页在同一目录。[查看 01:30 通关结算](https://tingyangxie.github.io/Tidebreak/#clear)
 
 <h2><picture><source media="(max-width: 600px)" srcset="docs/brand/seas-small.png"><img src="docs/brand/seas.png" width="100%" alt="三片海域"></picture></h2>
 

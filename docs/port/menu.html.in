@@ -18,10 +18,16 @@
       <div>
         <p class="course"><span lang="zh-Hant" data-en="Mobile Application Development">移動應用程序開發</span><span class="course-code">CS210D2</span> · <span data-en="Individual Project">个人项目作业</span></p>
         <p class="author"><strong lang="zh-CN">解汀阳</strong> <span lang="en">Xie Tingyang</span> <span class="student"><span class="sr-only" data-en="Student ID ">学号 </span>1230019461</span></p>
-        <a class="repo" href="{{repo}}" target="_blank" rel="noopener noreferrer" title="{{repo}}">
-          <span class="address">{{repo_label}}</span><span class="short">GitHub</span>
-          <svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M3 0h9v9h-2V4H8v2H6v2H4v2H2v2H0V9h2V7h2V5h2V3h2V2H3Z"/></svg>
-        </a>
+        <div class="resources">
+          <a class="repo" href="{{repo}}" target="_blank" rel="noopener noreferrer" title="{{repo}}">
+            <span class="address">{{repo_label}}</span><span class="short">GitHub</span>
+            <svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M3 0h9v9h-2V4H8v2H6v2H4v2H2v2H0V9h2V7h2V5h2V3h2V2H3Z"/></svg>
+          </a>
+          <a id="report" href="{{report}}" type="application/pdf" hreflang="en" target="_blank" rel="noopener" title="{{report}}">
+            <svg viewBox="0 0 12 14" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="M0 0h8v2h2v2h2v10H0ZM7 1v4h4V4H9V2H8V1ZM2 7v1h8V7Zm0 3v1h6v-1Z"/></svg>
+            <span data-en="Project report (PDF)">项目报告 PDF</span>
+          </a>
+        </div>
       </div>
     </header>
     <div class="tools">
